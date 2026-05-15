@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 20 27% 98%;
+  --foreground: 180 2% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 150 9% 11%;
+  --primary: 143 64% 6%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 20 12% 93%;
+  --muted-foreground: 120 4% 28%;
+  --accent: 41 65% 28%;
+  --accent-foreground: 38 100% 82%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 110 6% 78%;
+  --input: 110 6% 78%;
+  --ring: 41 65% 28%;
+  --radius: 0.75rem;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+body {
+  color: hsl(var(--foreground));
+  background:
+    radial-gradient(circle at top left, rgba(180, 205, 184, 0.22), transparent 34rem),
+    radial-gradient(circle at bottom right, rgba(119, 90, 25, 0.10), transparent 28rem),
+    linear-gradient(180deg, rgba(251, 249, 248, 0.96), rgba(245, 243, 241, 0.98)),
+    #fbf9f8;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(119, 90, 25, 0.20);
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #c3c8c1;
+  border-radius: 999px;
+}
+
+input,
+select,
+textarea {
+  color: hsl(var(--foreground));
+}
+
+.hacienda-surface {
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 20px 25px -5px rgba(6, 27, 14, 0.04), 0 10px 10px -5px rgba(6, 27, 14, 0.02);
+}
+
+@media print {
+  body {
+    background: white;
+  }
+}
