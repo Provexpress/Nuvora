@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { DndContext, DragEndEvent, PointerSensor, useSensor, useSensors, closestCorners, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { motion } from "framer-motion";
@@ -12,9 +12,14 @@ type Stage = { id: string; name: string; color: string; opportunities: PipelineO
 
 export function PipelineBoard({ stages }: { stages: Stage[] }) {
   const [localStages, setLocalStages] = useState(stages);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [, startTransition] = useTransition();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const stageIds = useMemo(() => new Set(localStages.map((stage) => stage.id)), [localStages]);
+
+  useEffect(() => {
+    setLocalStages(stages);
+  }, [stages]);
 
   const onDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -27,22 +32,41 @@ export function PipelineBoard({ stages }: { stages: Stage[] }) {
     const moving = from.opportunities.find((item) => item.id === activeId);
     if (!moving) return;
     if (moving.operationCode || moving.operationalStatus || moving.closedAt) return;
+    const previousStages = localStages;
+    setMessage(null);
     setLocalStages((current) =>
       current.map((stage) => {
         if (stage.id === from.id) return { ...stage, opportunities: stage.opportunities.filter((item) => item.id !== activeId) };
-        if (stage.id === to.id) return { ...stage, opportunities: [moving, ...stage.opportunities] };
+        if (stage.id === to.id) return { ...stage, opportunities: [{ ...moving, stageId: to.id }, ...stage.opportunities] };
         return stage;
       })
     );
-    if (stageIds.has(to.id)) startTransition(() => moveOpportunity(activeId, to.id));
+    if (stageIds.has(to.id)) {
+      startTransition(async () => {
+        try {
+          await moveOpportunity(activeId, to.id);
+          setMessage({ type: "success", text: `Oportunidad movida a ${to.name}.` });
+        } catch (error) {
+          setLocalStages(previousStages);
+          setMessage({ type: "error", text: error instanceof Error ? error.message : "No fue posible mover la oportunidad." });
+        }
+      });
+    }
   };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>
-      <div className="flex gap-5 overflow-x-auto pb-4 scrollbar-thin">
-        {localStages.map((stage, index) => <PipelineColumn key={stage.id} stage={stage} stages={localStages.map((item) => ({ id: item.id, name: item.name }))} index={index} />)}
-      </div>
-    </DndContext>
+    <div className="space-y-3">
+      {message && (
+        <div className={`rounded-xl border px-4 py-3 text-sm ${message.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700"}`}>
+          {message.text}
+        </div>
+      )}
+      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>
+        <div className="flex gap-5 overflow-x-auto pb-4 scrollbar-thin">
+          {localStages.map((stage, index) => <PipelineColumn key={stage.id} stage={stage} stages={localStages.map((item) => ({ id: item.id, name: item.name }))} index={index} />)}
+        </div>
+      </DndContext>
+    </div>
   );
 }
 

@@ -166,6 +166,7 @@ async function main() {
           profit: money(profit),
           marginPercent: money(total > 0 ? (profit / total) * 100 : 0),
           validUntil: addDays(new Date(), 15),
+          sentAt: index === 4 || index === 5 ? addDays(new Date(), -1) : null,
           notes: "Cotizacion generada desde plantilla sugerida."
         }
       });

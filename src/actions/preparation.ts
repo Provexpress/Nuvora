@@ -128,6 +128,48 @@ export async function updatePurchaseTaskStatus(taskId: string, status: string, f
   redirect(target);
 }
 
+export async function updatePurchaseTask(taskId: string, formData: FormData) {
+  await assertRoles(["Administrador", "Operativo"]);
+  const returnTo = safeReturnTo(String(formData.get("returnTo") ?? ""));
+  let target = withFeedback(returnTo, "ok", "Compra actualizada correctamente.");
+  try {
+    const task = await prisma.purchaseTask.update({
+      where: { id: taskId },
+      data: {
+        description: String(formData.get("description") ?? "").trim(),
+        supplier: String(formData.get("supplier") ?? "").trim() || null,
+        quantity: Number(formData.get("quantity") ?? 1),
+        estimatedCost: Number(formData.get("estimatedCost") ?? 0),
+        dueDate: formData.get("dueDate") ? new Date(String(formData.get("dueDate"))) : null,
+        notes: String(formData.get("notes") ?? "").trim() || null
+      },
+      select: { opportunityId: true }
+    });
+    await refreshOperationalProgress(task.opportunityId);
+    revalidatePreparationViews();
+  } catch (error) {
+    target = withFeedback(returnTo, "error", error instanceof Error ? error.message : "No fue posible actualizar la compra.");
+  }
+  redirect(target);
+}
+
+export async function deletePurchaseTask(taskId: string, formData?: FormData) {
+  await assertRoles(["Administrador", "Operativo"]);
+  const returnTo = safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : "");
+  let target = withFeedback(returnTo, "ok", "Compra eliminada correctamente.");
+  try {
+    const task = await prisma.purchaseTask.delete({
+      where: { id: taskId },
+      select: { opportunityId: true }
+    });
+    await refreshOperationalProgress(task.opportunityId);
+    revalidatePreparationViews();
+  } catch (error) {
+    target = withFeedback(returnTo, "error", error instanceof Error ? error.message : "No fue posible eliminar la compra.");
+  }
+  redirect(target);
+}
+
 export async function updateScheduleItemStatus(itemId: string, status: string, formData?: FormData) {
   await assertRoles(["Administrador", "Operativo"]);
   const returnTo = safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : "");
@@ -142,6 +184,74 @@ export async function updateScheduleItemStatus(itemId: string, status: string, f
     revalidatePreparationViews();
   } catch (error) {
     target = withFeedback(returnTo, "error", error instanceof Error ? error.message : "No fue posible actualizar el cronograma.");
+  }
+  redirect(target);
+}
+
+export async function updateScheduleItem(itemId: string, formData: FormData) {
+  await assertRoles(["Administrador", "Operativo"]);
+  const returnTo = safeReturnTo(String(formData.get("returnTo") ?? ""));
+  let target = withFeedback(returnTo, "ok", "Bloque de cronograma actualizado.");
+  try {
+    const item = await prisma.eventScheduleItem.update({
+      where: { id: itemId },
+      data: {
+        title: String(formData.get("title") ?? "").trim(),
+        startTime: String(formData.get("startTime") ?? ""),
+        endTime: String(formData.get("endTime") ?? ""),
+        type: String(formData.get("type") ?? "").trim(),
+        owner: String(formData.get("owner") ?? "").trim() || null,
+        description: String(formData.get("description") ?? "").trim() || null
+      },
+      select: { opportunityId: true }
+    });
+    await refreshOperationalProgress(item.opportunityId);
+    revalidatePreparationViews();
+  } catch (error) {
+    target = withFeedback(returnTo, "error", error instanceof Error ? error.message : "No fue posible actualizar el cronograma.");
+  }
+  redirect(target);
+}
+
+export async function deleteScheduleItem(itemId: string, formData?: FormData) {
+  await assertRoles(["Administrador", "Operativo"]);
+  const returnTo = safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : "");
+  let target = withFeedback(returnTo, "ok", "Bloque eliminado correctamente.");
+  try {
+    const item = await prisma.eventScheduleItem.delete({
+      where: { id: itemId },
+      select: { opportunityId: true }
+    });
+    await refreshOperationalProgress(item.opportunityId);
+    revalidatePreparationViews();
+  } catch (error) {
+    target = withFeedback(returnTo, "error", error instanceof Error ? error.message : "No fue posible eliminar el bloque.");
+  }
+  redirect(target);
+}
+
+export async function moveScheduleItem(itemId: string, direction: "up" | "down", formData?: FormData) {
+  await assertRoles(["Administrador", "Operativo"]);
+  const returnTo = safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : "");
+  let target = withFeedback(returnTo, "ok", "Orden del cronograma actualizado.");
+  try {
+    const current = await prisma.eventScheduleItem.findUnique({ where: { id: itemId } });
+    if (!current) throw new Error("Bloque de cronograma no encontrado.");
+    const sibling = await prisma.eventScheduleItem.findFirst({
+      where: {
+        opportunityId: current.opportunityId,
+        order: direction === "up" ? { lt: current.order } : { gt: current.order }
+      },
+      orderBy: { order: direction === "up" ? "desc" : "asc" }
+    });
+    if (!sibling) throw new Error("El bloque ya esta en el limite del cronograma.");
+    await prisma.$transaction([
+      prisma.eventScheduleItem.update({ where: { id: current.id }, data: { order: sibling.order } }),
+      prisma.eventScheduleItem.update({ where: { id: sibling.id }, data: { order: current.order } })
+    ]);
+    revalidatePreparationViews();
+  } catch (error) {
+    target = withFeedback(returnTo, "error", error instanceof Error ? error.message : "No fue posible reordenar el cronograma.");
   }
   redirect(target);
 }

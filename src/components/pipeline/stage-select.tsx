@@ -24,6 +24,7 @@ export function StageSelect({
   const [stageId, setStageId] = useState(currentStageId);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
   return (
     <div className={compact ? "space-y-1" : "space-y-2"}>
@@ -37,9 +38,11 @@ export function StageSelect({
             const previousStageId = stageId;
             setStageId(nextStageId);
             setError(null);
+            setSuccess(null);
             startTransition(async () => {
               try {
                 await moveOpportunity(opportunityId, nextStageId);
+                setSuccess("Etapa actualizada.");
                 router.refresh();
               } catch (actionError) {
                 setStageId(previousStageId);
@@ -53,6 +56,7 @@ export function StageSelect({
         {pending && <Loader2 className="h-4 w-4 animate-spin text-[#775a19]" />}
       </div>
       {error && <p className="text-xs text-rose-700">{error}</p>}
+      {success && <p className="text-xs text-emerald-700">{success}</p>}
     </div>
   );
 }

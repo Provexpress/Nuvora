@@ -44,6 +44,20 @@ export async function updateUserRole(userId: string, formData: FormData) {
   redirect("/usuarios?ok=Rol actualizado correctamente.");
 }
 
+export async function updateUserRoleInline(userId: string, roleId: string) {
+  await assertRoles(["Administrador"]);
+  const data = userRoleSchema.parse({ roleId });
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: { roleId: data.roleId }
+  });
+
+  revalidatePath("/usuarios");
+  revalidatePath("/asignaciones");
+  return { ok: true, message: "Rol actualizado correctamente." };
+}
+
 export async function resetUserPassword(userId: string, formData: FormData) {
   await assertRoles(["Administrador"]);
   const data = passwordResetSchema.parse(Object.fromEntries(formData));

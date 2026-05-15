@@ -18,6 +18,7 @@ export default async function FinancialPage({ searchParams }: { searchParams: Pr
   const status = params.status && params.status !== "Todos" ? params.status : undefined;
   const from = safeDate(params.from);
   const to = safeDate(params.to, true);
+  const quickRanges = buildQuickRanges();
   const currentUser = await requireModuleAccess("financiero");
   const dateFilter = from || to ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {};
   const quoteFilters = [quoteScope(currentUser), dateFilter, status ? { status } : {}];
@@ -78,6 +79,17 @@ export default async function FinancialPage({ searchParams }: { searchParams: Pr
           </div>
           <button className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition hover:bg-primary/90">Filtrar</button>
         </form>
+
+        <div className="mb-6 flex flex-wrap gap-2">
+          {quickRanges.map((range) => (
+            <Link key={range.label} href={`/financiero?from=${range.from}&to=${range.to}${status ? `&status=${encodeURIComponent(status)}` : ""}`} className="rounded-lg border border-[#c3c8c1]/80 bg-white px-3 py-2 text-sm font-semibold text-primary transition hover:bg-[#fff6df]">
+              {range.label}
+            </Link>
+          ))}
+          <Link href="/financiero" className="rounded-lg border border-[#c3c8c1]/80 bg-white px-3 py-2 text-sm font-semibold text-primary transition hover:bg-[#fff6df]">
+            Ver todo
+          </Link>
+        </div>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <StatCard title="Venta cotizada" value={formatCurrency(totalQuoted)} helper="Total de cotizaciones" icon="wallet" index={0} />
@@ -143,4 +155,22 @@ function safeDate(value?: string, endOfDay = false) {
   if (!value) return undefined;
   const date = new Date(`${value}T${endOfDay ? "23:59:59" : "00:00:00"}`);
   return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+function buildQuickRanges() {
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
+  const quarterStart = new Date(now.getFullYear(), quarterStartMonth, 1);
+  const quarterEnd = new Date(now.getFullYear(), quarterStartMonth + 3, 0);
+
+  return [
+    { label: "Mes actual", from: toInputDate(monthStart), to: toInputDate(monthEnd) },
+    { label: "Trimestre actual", from: toInputDate(quarterStart), to: toInputDate(quarterEnd) }
+  ];
+}
+
+function toInputDate(date: Date) {
+  return date.toISOString().slice(0, 10);
 }

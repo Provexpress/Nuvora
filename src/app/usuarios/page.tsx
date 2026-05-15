@@ -1,6 +1,7 @@
 import { KeyRound, Plus, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import { createUser, resetUserPassword, updateUserRole } from "@/actions/users";
+import { createUser, resetUserPassword } from "@/actions/users";
+import { UserRoleControl } from "@/components/crm/user-role-control";
 import { AppShell } from "@/components/layout/app-shell";
 import { ModuleHero } from "@/components/layout/module-hero";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -99,12 +100,7 @@ export default async function UsersPage() {
               </div>
 
               <div className="mt-4 grid gap-2">
-                <form action={updateUserRole.bind(null, user.id)} className="flex gap-2">
-                  <select name="roleId" defaultValue={user.roleId} className="h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm">
-                    {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
-                  </select>
-                  <SubmitButton variant="outline" size="sm" pendingText="Guardando...">Cambiar rol</SubmitButton>
-                </form>
+                <UserRoleControl userId={user.id} currentRoleId={user.roleId} roles={roles} />
                 <Dialog>
                   <DialogTrigger asChild>
                     <Button variant="outline" size="sm"><KeyRound className="h-4 w-4" /> Restablecer clave</Button>

@@ -79,6 +79,8 @@ export default async function ReportsPage() {
           <ExportButton href="/api/export?type=leads" label="Exportar leads" />
           <ExportButton href="/api/export?type=oportunidades" label="Exportar oportunidades" />
           <ExportButton href="/api/export?type=cotizaciones" label="Exportar cotizaciones" />
+          <ExportButton href="/api/export?type=reservas" label="Exportar reservas" />
+          <ExportButton href="/api/export?type=tareas" label="Exportar tareas" />
         </div>
 
         <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
@@ -107,13 +109,13 @@ export default async function ReportsPage() {
               <CardTitle>Salud del CRM</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
-              <HealthRow label="Actividades vencidas" value={String(overdueActivities)} helper="Seguimiento fuera de fecha" />
-              <HealthRow label="Cotizaciones sin respuesta" value={String(staleSentQuotes)} helper="Enviadas hace 3+ dias" />
-              <HealthRow label={vocabulary.isEventTenant ? "Eventos sin alistamiento" : "Proyectos sin plan"} value={String(eventsWithoutPlan)} helper="Compras o cronograma pendientes" />
-              <HealthRow label="Leads sin oportunidad" value={String(leadsWithoutOpportunity)} helper="Requieren calificacion" />
-              <HealthRow label="Actividades pendientes" value={String(pendingActivities)} helper="Seguimiento por ejecutar" />
-              <HealthRow label="Cotizaciones aceptadas" value={String(acceptedQuotes.length)} helper="Enviadas a operación" />
-              <HealthRow label={vocabulary.isEventTenant ? "Reservas en agenda" : "Agendas registradas"} value={String(reservations.length)} helper={`${confirmedReservations} confirmadas`} />
+              <HealthRow href="/agenda?status=Pendiente" label="Actividades vencidas" value={String(overdueActivities)} helper="Seguimiento fuera de fecha" />
+              <HealthRow href="/cotizaciones?status=Enviada" label="Cotizaciones sin respuesta" value={String(staleSentQuotes)} helper="Enviadas hace 3+ dias" />
+              <HealthRow href="/alistamiento" label={vocabulary.isEventTenant ? "Eventos sin alistamiento" : "Proyectos sin plan"} value={String(eventsWithoutPlan)} helper="Compras o cronograma pendientes" />
+              <HealthRow href="/leads" label="Leads sin oportunidad" value={String(leadsWithoutOpportunity)} helper="Requieren calificacion" />
+              <HealthRow href="/agenda?status=Pendiente" label="Actividades pendientes" value={String(pendingActivities)} helper="Seguimiento por ejecutar" />
+              <HealthRow href="/cotizaciones?status=Aceptada" label="Cotizaciones aceptadas" value={String(acceptedQuotes.length)} helper="Enviadas a operación" />
+              <HealthRow href="/agenda" label={vocabulary.isEventTenant ? "Reservas en agenda" : "Agendas registradas"} value={String(reservations.length)} helper={`${confirmedReservations} confirmadas`} />
             </CardContent>
           </Card>
 
@@ -216,8 +218,8 @@ function KpiCard({ icon, label, value, helper }: { icon: React.ReactNode; label:
   );
 }
 
-function HealthRow({ label, value, helper }: { label: string; value: string; helper: string }) {
-  return (
+function HealthRow({ label, value, helper, href }: { label: string; value: string; helper: string; href?: string }) {
+  const content = (
     <div className="rounded-lg border bg-white p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
@@ -228,6 +230,9 @@ function HealthRow({ label, value, helper }: { label: string; value: string; hel
       </div>
     </div>
   );
+
+  if (href) return <Link href={href} className="block transition hover:-translate-y-0.5 hover:shadow-sm">{content}</Link>;
+  return content;
 }
 
 function DistributionRow({ row, max, href }: { row: { label: string; count: number }; max: number; href?: string }) {

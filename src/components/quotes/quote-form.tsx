@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
-import { FilePlus2, Loader2, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, FilePlus2, Loader2, Plus, Trash2 } from "lucide-react";
 import { createQuote } from "@/actions/quotes";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -63,6 +63,8 @@ export function QuoteForm({
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<QuoteItemState[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [inlineMessage, setInlineMessage] = useState<string | null>(null);
+  const validUntilRef = useRef<HTMLInputElement>(null);
   const selectedOpportunity = opportunities.find((item) => item.id === opportunityId);
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0), [items]);
   const costSubtotal = useMemo(() => items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0), [items]);
@@ -91,16 +93,25 @@ export function QuoteForm({
   }, [autoOpen, initialOpportunityId, opportunities]);
 
   const addService = (service: ServiceOption) => {
-    setItems((current) => [
-      ...current,
-      {
-        serviceItemId: service.id,
-        description: service.name,
-        quantity: mode === "event" && service.category === "Catering" ? 80 : 1,
-        unitPrice: service.price,
-        unitCost: service.cost
+    setInlineMessage(null);
+    setItems((current) => {
+      const existingIndex = current.findIndex((item) => item.serviceItemId === service.id);
+      if (existingIndex >= 0) {
+        setInlineMessage("El servicio ya estaba en la cotizacion; aumente la cantidad si necesita repetirlo.");
+        return current;
       }
-    ]);
+
+      return [
+        ...current,
+        {
+          serviceItemId: service.id,
+          description: service.name,
+          quantity: mode === "event" && service.category === "Catering" ? 80 : 1,
+          unitPrice: service.price,
+          unitCost: service.cost
+        }
+      ];
+    });
   };
 
   const applyTemplate = (name: string) => {
@@ -189,7 +200,14 @@ export function QuoteForm({
                   <option>Enviada</option>
                 </select>
               </Field>
-              <Field label="Valida hasta"><Input type="date" value={validUntil} min={new Date().toISOString().slice(0, 10)} onChange={(event) => setValidUntil(event.target.value)} /></Field>
+              <Field label="Valida hasta">
+                <div className="flex gap-2">
+                  <Input ref={validUntilRef} type="date" value={validUntil} min={new Date().toISOString().slice(0, 10)} onChange={(event) => setValidUntil(event.target.value)} />
+                  <Button type="button" variant="outline" size="icon" aria-label="Abrir calendario" onClick={() => validUntilRef.current?.showPicker?.() ?? validUntilRef.current?.focus()}>
+                    <CalendarDays className="h-4 w-4" />
+                  </Button>
+                </div>
+              </Field>
               <Field label="Descuento"><Input type="number" value={discount} onChange={(event) => setDiscount(Number(event.target.value))} /></Field>
               <Field label="Margen objetivo">
                 <div className="flex gap-2">
@@ -234,6 +252,7 @@ export function QuoteForm({
                 Margen objetivo recalcula venta desde costo. La margen real siempre queda calculada por el sistema.
               </p>
             </div>
+            {inlineMessage && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{inlineMessage}</p>}
             <Field label="Notas"><Textarea value={notes} onChange={(event) => setNotes(event.target.value)} /></Field>
           </div>
           <aside className="space-y-4">

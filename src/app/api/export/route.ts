@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { quoteScope, salesLeadScope, salesOpportunityScope } from "@/lib/scopes";
+import { activityScope, quoteScope, reservationScope, salesLeadScope, salesOpportunityScope } from "@/lib/scopes";
 
 export const dynamic = "force-dynamic";
 
-const allowedTypes = ["leads", "oportunidades", "cotizaciones"] as const;
+const allowedTypes = ["leads", "oportunidades", "cotizaciones", "reservas", "tareas"] as const;
 
 export async function GET(request: NextRequest) {
   const user = await requireAuth();
@@ -70,27 +70,66 @@ async function rowsFor(type: string, user: Awaited<ReturnType<typeof requireAuth
     }));
   }
 
-  const quotes = await prisma.quote.findMany({
+  if (type === "cotizaciones") {
+    const quotes = await prisma.quote.findMany({
     where: quoteScope(user),
     orderBy: { createdAt: "desc" },
     include: { opportunity: { include: { lead: true } } }
+    });
+
+    return quotes.map((quote) => ({
+      numero: quote.quoteNumber,
+      titulo: quote.title,
+      cliente: quote.opportunity.lead.fullName,
+      tipo_evento: quote.opportunity.lead.eventType,
+      estado: quote.status,
+      subtotal: Number(quote.subtotal),
+      descuento: Number(quote.discount),
+      total: Number(quote.total),
+      costo_estimado: Number(quote.costSubtotal),
+      utilidad: Number(quote.profit),
+      margen: Number(quote.marginPercent).toFixed(2),
+      valida_hasta: quote.validUntil.toISOString().slice(0, 10),
+      enviada: quote.sentAt?.toISOString().slice(0, 10) ?? "",
+      creada: quote.createdAt.toISOString().slice(0, 10)
+    }));
+  }
+
+  if (type === "reservas") {
+    const reservations = await prisma.reservation.findMany({
+      where: reservationScope(user),
+      orderBy: { reservationDate: "asc" },
+      include: { space: true, opportunity: { include: { lead: true } } }
+    });
+
+    return reservations.map((reservation) => ({
+      cliente: reservation.opportunity.lead.fullName,
+      oportunidad: reservation.opportunity.title,
+      tipo_evento: reservation.opportunity.lead.eventType,
+      zona: reservation.space?.name ?? "",
+      fecha: reservation.reservationDate.toISOString().slice(0, 10),
+      inicio: reservation.startTime,
+      fin: reservation.endTime,
+      estado: reservation.status,
+      notas: reservation.notes ?? ""
+    }));
+  }
+
+  const activities = await prisma.activity.findMany({
+    where: activityScope(user),
+    orderBy: { activityDate: "asc" },
+    include: { user: true, opportunity: { include: { lead: true } } }
   });
 
-  return quotes.map((quote) => ({
-    numero: quote.quoteNumber,
-    titulo: quote.title,
-    cliente: quote.opportunity.lead.fullName,
-    tipo_evento: quote.opportunity.lead.eventType,
-    estado: quote.status,
-    subtotal: Number(quote.subtotal),
-    descuento: Number(quote.discount),
-    total: Number(quote.total),
-    costo_estimado: Number(quote.costSubtotal),
-    utilidad: Number(quote.profit),
-    margen: Number(quote.marginPercent).toFixed(2),
-    valida_hasta: quote.validUntil.toISOString().slice(0, 10),
-    enviada: quote.sentAt?.toISOString().slice(0, 10) ?? "",
-    creada: quote.createdAt.toISOString().slice(0, 10)
+  return activities.map((activity) => ({
+    titulo: activity.title,
+    cliente: activity.opportunity.lead.fullName,
+    oportunidad: activity.opportunity.title,
+    responsable: activity.user.name,
+    tipo: activity.type,
+    estado: activity.status,
+    fecha: activity.activityDate.toISOString(),
+    descripcion: activity.description ?? ""
   }));
 }
 

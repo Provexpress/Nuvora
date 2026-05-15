@@ -135,6 +135,9 @@ export default async function CommercialDeskPage() {
               <QuickLink href="/agenda" icon={<PhoneCall className="h-4 w-4" />} title="Agendar seguimiento o reserva" />
               <QuickLink href="/api/export?type=leads" icon={<FileText className="h-4 w-4" />} title="Exportar leads CSV" />
               <QuickLink href="/api/export?type=cotizaciones" icon={<FileText className="h-4 w-4" />} title="Exportar cotizaciones CSV" />
+              <QuickLink href="/api/export?type=oportunidades" icon={<FileText className="h-4 w-4" />} title="Exportar oportunidades CSV" />
+              <QuickLink href="/api/export?type=reservas" icon={<FileText className="h-4 w-4" />} title="Exportar reservas CSV" />
+              <QuickLink href="/api/export?type=tareas" icon={<FileText className="h-4 w-4" />} title="Exportar tareas CSV" />
             </CardContent>
           </Card>
 

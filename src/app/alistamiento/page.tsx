@@ -1,10 +1,15 @@
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { CalendarClock, CheckCircle2, ClipboardCheck, Clock, PackageCheck, PlayCircle, ShoppingCart } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, ClipboardCheck, Clock, PackageCheck, PlayCircle, Save, ShoppingCart, Trash2 } from "lucide-react";
 import {
   closePreparedEvent,
+  deletePurchaseTask,
+  deleteScheduleItem,
   generatePreparationPlan,
+  moveScheduleItem,
+  updatePurchaseTask,
   updatePurchaseTaskStatus,
+  updateScheduleItem,
   updateScheduleItemStatus
 } from "@/actions/preparation";
 import { StatusBadge } from "@/components/crm/status-badge";
@@ -12,6 +17,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ModuleHero } from "@/components/layout/module-hero";
 import { PageTransition } from "@/components/layout/page-transition";
 import { Card } from "@/components/ui/card";
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireModuleAccess } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -107,6 +113,7 @@ export default async function PreparationPage() {
                       </div>
                       <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{purchaseProgress}%</span>
                     </div>
+                    <ProgressBar value={purchaseProgress} />
                     <div className="space-y-3">
                       {event.purchaseTasks.length === 0 ? (
                         <EmptyPlan opportunityId={event.id} />
@@ -122,10 +129,29 @@ export default async function PreparationPage() {
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
                             <span className="text-muted-foreground">Costo estimado: <strong className="text-foreground">{formatCurrency(Number(task.estimatedCost))}</strong></span>
                             <div className="flex gap-2">
-                              <form action={updatePurchaseTaskStatus.bind(null, task.id, "En proceso")}><SubmitButton size="sm" variant="outline" pendingText="Actualizando...">En proceso</SubmitButton></form>
-                              <form action={updatePurchaseTaskStatus.bind(null, task.id, task.category === "Servicio" ? "Contratado" : "Comprado")}><SubmitButton size="sm" pendingText="Guardando..."><PackageCheck className="h-4 w-4" /> Listo</SubmitButton></form>
+                              <form action={updatePurchaseTaskStatus.bind(null, task.id, "En proceso")}><input type="hidden" name="returnTo" value="/alistamiento" /><SubmitButton size="sm" variant="outline" pendingText="Actualizando...">En proceso</SubmitButton></form>
+                              <form action={updatePurchaseTaskStatus.bind(null, task.id, task.category === "Servicio" ? "Contratado" : "Comprado")}><input type="hidden" name="returnTo" value="/alistamiento" /><SubmitButton size="sm" pendingText="Guardando..."><PackageCheck className="h-4 w-4" /> Listo</SubmitButton></form>
                             </div>
                           </div>
+                          <details className="mt-3 rounded-lg border border-[#c3c8c1]/70 bg-slate-50 p-3">
+                            <summary className="cursor-pointer text-xs font-semibold text-primary">Editar compra o proveedor</summary>
+                            <form action={updatePurchaseTask.bind(null, task.id)} className="mt-3 grid gap-2 md:grid-cols-2">
+                              <input type="hidden" name="returnTo" value="/alistamiento" />
+                              <InputLike name="description" defaultValue={task.description} placeholder="Descripcion" />
+                              <InputLike name="supplier" defaultValue={task.supplier ?? ""} placeholder="Proveedor" />
+                              <InputLike name="quantity" type="number" min="1" defaultValue={String(task.quantity)} placeholder="Cantidad" />
+                              <InputLike name="estimatedCost" type="number" min="0" defaultValue={String(Number(task.estimatedCost))} placeholder="Costo estimado" />
+                              <InputLike name="dueDate" type="date" defaultValue={task.dueDate ? format(task.dueDate, "yyyy-MM-dd") : ""} placeholder="Fecha limite" />
+                              <InputLike name="notes" defaultValue={task.notes ?? ""} placeholder="Notas" />
+                              <div className="flex gap-2 md:col-span-2">
+                                <SubmitButton size="sm" pendingText="Guardando..."><Save className="h-4 w-4" /> Guardar cambios</SubmitButton>
+                              </div>
+                            </form>
+                            <form action={deletePurchaseTask.bind(null, task.id)} className="mt-2">
+                              <input type="hidden" name="returnTo" value="/alistamiento" />
+                              <ConfirmSubmitButton size="sm" variant="outline" pendingText="Eliminando..." confirmText="¿Eliminar esta compra o contratacion?"><Trash2 className="h-4 w-4" /> Eliminar</ConfirmSubmitButton>
+                            </form>
+                          </details>
                         </div>
                       ))}
                     </div>
@@ -139,6 +165,7 @@ export default async function PreparationPage() {
                       </div>
                       <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{scheduleProgress}%</span>
                     </div>
+                    <ProgressBar value={scheduleProgress} />
                     <div className="space-y-3">
                       {event.scheduleItems.length === 0 ? (
                         <EmptyPlan opportunityId={event.id} />
@@ -154,9 +181,29 @@ export default async function PreparationPage() {
                               <StatusBadge value={item.status} />
                             </div>
                             <div className="mt-3 flex gap-2">
-                              <form action={updateScheduleItemStatus.bind(null, item.id, "En proceso")}><SubmitButton size="sm" variant="outline" pendingText="Iniciando...">Iniciar</SubmitButton></form>
-                              <form action={updateScheduleItemStatus.bind(null, item.id, "Ejecutado")}><SubmitButton size="sm" pendingText="Guardando..."><PlayCircle className="h-4 w-4" /> Ejecutado</SubmitButton></form>
+                              <form action={updateScheduleItemStatus.bind(null, item.id, "En proceso")}><input type="hidden" name="returnTo" value="/alistamiento" /><SubmitButton size="sm" variant="outline" pendingText="Iniciando...">Iniciar</SubmitButton></form>
+                              <form action={updateScheduleItemStatus.bind(null, item.id, "Ejecutado")}><input type="hidden" name="returnTo" value="/alistamiento" /><SubmitButton size="sm" pendingText="Guardando..."><PlayCircle className="h-4 w-4" /> Ejecutado</SubmitButton></form>
                             </div>
+                            <details className="mt-3 rounded-lg border border-[#c3c8c1]/70 bg-slate-50 p-3">
+                              <summary className="cursor-pointer text-xs font-semibold text-primary">Editar o reordenar bloque</summary>
+                              <form action={updateScheduleItem.bind(null, item.id)} className="mt-3 grid gap-2 md:grid-cols-2">
+                                <input type="hidden" name="returnTo" value="/alistamiento" />
+                                <InputLike name="title" defaultValue={item.title} placeholder="Actividad" />
+                                <InputLike name="owner" defaultValue={item.owner ?? ""} placeholder="Responsable" />
+                                <InputLike name="startTime" type="time" defaultValue={item.startTime} placeholder="Inicio" />
+                                <InputLike name="endTime" type="time" defaultValue={item.endTime} placeholder="Fin" />
+                                <InputLike name="type" defaultValue={item.type} placeholder="Tipo" />
+                                <InputLike name="description" defaultValue={item.description ?? ""} placeholder="Observaciones" />
+                                <div className="flex flex-wrap gap-2 md:col-span-2">
+                                  <SubmitButton size="sm" pendingText="Guardando..."><Save className="h-4 w-4" /> Guardar</SubmitButton>
+                                </div>
+                              </form>
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                <form action={moveScheduleItem.bind(null, item.id, "up")}><input type="hidden" name="returnTo" value="/alistamiento" /><SubmitButton size="sm" variant="outline" pendingText="Moviendo..."><ArrowUp className="h-4 w-4" /> Subir</SubmitButton></form>
+                                <form action={moveScheduleItem.bind(null, item.id, "down")}><input type="hidden" name="returnTo" value="/alistamiento" /><SubmitButton size="sm" variant="outline" pendingText="Moviendo..."><ArrowDown className="h-4 w-4" /> Bajar</SubmitButton></form>
+                                <form action={deleteScheduleItem.bind(null, item.id)}><input type="hidden" name="returnTo" value="/alistamiento" /><ConfirmSubmitButton size="sm" variant="outline" pendingText="Eliminando..." confirmText="¿Eliminar este bloque del cronograma?"><Trash2 className="h-4 w-4" /> Eliminar</ConfirmSubmitButton></form>
+                              </div>
+                            </details>
                           </div>
                         </div>
                       ))}
@@ -220,6 +267,18 @@ function Info({ label, value }: { label: string; value: string }) {
       <p className="mt-1 text-sm font-semibold">{value}</p>
     </div>
   );
+}
+
+function ProgressBar({ value }: { value: number }) {
+  return (
+    <div className="mb-4 h-2 overflow-hidden rounded-full bg-muted">
+      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${value}%` }} />
+    </div>
+  );
+}
+
+function InputLike(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className="h-10 rounded-lg border border-[#c3c8c1] bg-white px-3 text-sm outline-none focus:border-[#775a19]" />;
 }
 
 function EmptyPlan({ opportunityId }: { opportunityId: string }) {
