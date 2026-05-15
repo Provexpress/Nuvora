@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
 import { FilePlus2, Loader2, Plus, Trash2 } from "lucide-react";
@@ -36,22 +36,30 @@ export function QuoteForm({
   opportunities,
   services,
   canManageCosts,
-  mode = "event"
+  mode = "event",
+  initialOpportunityId,
+  autoOpen = false
 }: {
   opportunities: OpportunityOption[];
   services: ServiceOption[];
   canManageCosts: boolean;
   mode?: QuoteMode;
+  initialOpportunityId?: string;
+  autoOpen?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
   const templates = mode === "event" ? eventTemplates : crmTemplates;
-  const [opportunityId, setOpportunityId] = useState(opportunities[0]?.id ?? "");
+  const [opportunityId, setOpportunityId] = useState(initialOpportunityId && opportunities.some((item) => item.id === initialOpportunityId) ? initialOpportunityId : opportunities[0]?.id ?? "");
   const [title, setTitle] = useState("Cotizacion comercial");
   const [status, setStatus] = useState("Borrador");
   const [discount, setDiscount] = useState(0);
   const [targetMargin, setTargetMargin] = useState(35);
-  const [validUntil, setValidUntil] = useState("");
+  const [validUntil, setValidUntil] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 15);
+    return date.toISOString().slice(0, 10);
+  });
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<QuoteItemState[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +71,24 @@ export function QuoteForm({
   const margin = total > 0 ? (profit / total) * 100 : 0;
   const discountTooHigh = discount > subtotal;
   const customItemMissingCost = items.some((item) => !item.serviceItemId && item.unitCost <= 0);
-  const canSave = !pending && Boolean(validUntil) && items.length > 0 && !discountTooHigh;
+  const validationHint = !opportunityId
+    ? "Selecciona una oportunidad."
+    : title.trim().length < 3
+      ? "Escribe un titulo para la cotizacion."
+      : !validUntil
+        ? "Selecciona la vigencia de la cotizacion."
+        : items.length === 0
+          ? "Agrega al menos un servicio o item personalizado."
+          : discountTooHigh
+            ? "El descuento no puede superar el subtotal."
+            : null;
+
+  useEffect(() => {
+    if (initialOpportunityId && opportunities.some((item) => item.id === initialOpportunityId)) {
+      setOpportunityId(initialOpportunityId);
+      if (autoOpen) setOpen(true);
+    }
+  }, [autoOpen, initialOpportunityId, opportunities]);
 
   const addService = (service: ServiceOption) => {
     setItems((current) => [
@@ -97,6 +122,22 @@ export function QuoteForm({
   const submit = () => {
     startTransition(async () => {
       setError(null);
+      if (!opportunityId) {
+        setError("Selecciona una oportunidad antes de guardar.");
+        return;
+      }
+      if (title.trim().length < 3) {
+        setError("El titulo de la cotizacion es obligatorio.");
+        return;
+      }
+      if (!validUntil) {
+        setError("Selecciona la fecha de vigencia de la cotizacion.");
+        return;
+      }
+      if (items.length === 0) {
+        setError("Agrega al menos un servicio o item personalizado.");
+        return;
+      }
       try {
         const quote = await createQuote({ opportunityId, title, status, discount, validUntil, notes, items });
         setOpen(false);
@@ -126,7 +167,7 @@ export function QuoteForm({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button><FilePlus2 className="h-4 w-4" /> Nueva cotizacion</Button></DialogTrigger>
       <DialogContent className="w-[min(96vw,1120px)]">
-        <DialogHeader><DialogTitle>Crear cotizacion premium</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Crear cotizacion para evento</DialogTitle></DialogHeader>
         <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
           <div className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
@@ -148,7 +189,7 @@ export function QuoteForm({
                   <option>Enviada</option>
                 </select>
               </Field>
-              <Field label="Valida hasta"><Input type="date" value={validUntil} onChange={(event) => setValidUntil(event.target.value)} /></Field>
+              <Field label="Valida hasta"><Input type="date" value={validUntil} min={new Date().toISOString().slice(0, 10)} onChange={(event) => setValidUntil(event.target.value)} /></Field>
               <Field label="Descuento"><Input type="number" value={discount} onChange={(event) => setDiscount(Number(event.target.value))} /></Field>
               <Field label="Margen objetivo">
                 <div className="flex gap-2">
@@ -223,8 +264,9 @@ export function QuoteForm({
               </p>
               {discountTooHigh && <p className="mt-3 rounded-md border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700">El descuento no puede superar el subtotal.</p>}
               {customItemMissingCost && <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-700">Hay items personalizados con costo cero. Se permite guardar, pero la utilidad puede quedar inflada si falta costeo.</p>}
+              {validationHint && !error && <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-700">{validationHint}</p>}
               {error && <p className="mt-3 rounded-md border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700">{error}</p>}
-              <Button className="mt-4 w-full bg-[#fed488] text-[#5d4201] hover:bg-[#f6c65f]" onClick={submit} disabled={!canSave}>{pending && <Loader2 className="h-4 w-4 animate-spin" />} Guardar y abrir PDF</Button>
+              <Button type="button" className="mt-4 w-full bg-[#fed488] text-[#5d4201] hover:bg-[#f6c65f]" onClick={submit} disabled={pending}>{pending && <Loader2 className="h-4 w-4 animate-spin" />} Guardar y abrir PDF</Button>
             </div>
           </aside>
         </div>

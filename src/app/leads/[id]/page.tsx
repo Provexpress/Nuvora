@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { ArrowLeft, CalendarClock, ClipboardList, FileDown, KanbanSquare, Mail, MessageSquare, Phone, UserRound } from "lucide-react";
 import { createLeadNote } from "@/actions/notes";
+import { OpportunityForm } from "@/components/crm/opportunity-form";
 import { StatusBadge } from "@/components/crm/status-badge";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -23,7 +24,8 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const currentUser = await requireModuleAccess("leads");
   const vocabulary = vocabularyForTenant(currentUser.activeClient?.slug);
-  const lead = await prisma.lead.findUnique({
+  const [lead, users, stages] = await Promise.all([
+    prisma.lead.findUnique({
     where: { id },
     include: {
       assignedUser: true,
@@ -40,7 +42,10 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
         }
       }
     }
-  });
+    }),
+    prisma.user.findMany({ where: isAdmin(currentUser) ? { role: { name: { in: ["Administrador", "Comercial"] } } } : { id: currentUser.id }, orderBy: { name: "asc" } }),
+    prisma.pipelineStage.findMany({ orderBy: { order: "asc" } })
+  ]);
 
   if (!lead) notFound();
   if (!canUseClient(currentUser, lead.clientId)) notFound();
@@ -82,7 +87,16 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
           <Button asChild variant="outline">
             <Link href="/leads"><ArrowLeft className="h-4 w-4" /> Leads</Link>
           </Button>
-          <StatusBadge value={lead.status} />
+          <div className="flex flex-wrap items-center gap-2">
+            {!["Convertido", "En operacion", "Evento finalizado", "Descartado", "Perdido"].includes(lead.status) && (
+              <OpportunityForm
+                lead={{ id: lead.id, fullName: lead.fullName, eventType: lead.eventType }}
+                users={users.map((user) => ({ id: user.id, name: user.name }))}
+                stages={stages.map((stage) => ({ id: stage.id, name: stage.name }))}
+              />
+            )}
+            <StatusBadge value={lead.status} />
+          </div>
         </div>
 
         <section className="mb-6 rounded-lg border bg-white p-6 shadow-soft">

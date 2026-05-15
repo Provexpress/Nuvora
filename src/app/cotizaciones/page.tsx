@@ -17,7 +17,8 @@ import { formatCurrency } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export default async function QuotesPage() {
+export default async function QuotesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const params = await searchParams;
   const currentUser = await requireModuleAccess("cotizaciones");
   const vocabulary = vocabularyForTenant(currentUser.activeClient?.slug);
   const [quotes, opportunities, services] = await Promise.all([
@@ -77,6 +78,8 @@ export default async function QuotesPage() {
             opportunities={opportunities.map((o) => ({ id: o.id, title: o.title, lead: { fullName: o.lead.fullName, eventType: o.lead.eventType } }))}
             services={services.map((s) => ({ id: s.id, name: s.name, category: s.category, price: Number(s.price), cost: Number(s.cost) }))}
             mode={vocabulary.isEventTenant ? "event" : "crm"}
+            initialOpportunityId={params.opportunityId}
+            autoOpen={Boolean(params.opportunityId)}
           />
         </div>
 

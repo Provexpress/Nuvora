@@ -8,11 +8,13 @@ import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { StatusBadge } from "@/components/crm/status-badge";
+import { StageSelect } from "@/components/pipeline/stage-select";
 import { formatCurrency } from "@/lib/utils";
 
 export type PipelineOpportunity = {
   id: string;
   leadId: string;
+  stageId: string;
   title: string;
   estimatedValue: number;
   priority: string;
@@ -22,9 +24,12 @@ export type PipelineOpportunity = {
   closedAt: string | null;
   lead: { fullName: string; eventType: string; estimatedDate: string | null; peopleCount: number };
   assignedUser: { name: string } | null;
+  nextActivity: { title: string; activityDate: string } | null;
 };
 
-export function OpportunityCard({ opportunity }: { opportunity: PipelineOpportunity }) {
+type StageOption = { id: string; name: string };
+
+export function OpportunityCard({ opportunity, stages }: { opportunity: PipelineOpportunity; stages: StageOption[] }) {
   const locked = Boolean(opportunity.operationCode || opportunity.operationalStatus || opportunity.closedAt);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: opportunity.id, disabled: locked });
   const style = { transform: CSS.Transform.toString(transform), transition };
@@ -54,7 +59,7 @@ export function OpportunityCard({ opportunity }: { opportunity: PipelineOpportun
           <GripVertical className="h-4 w-4" />
         </button>
       </div>
-      <Link href={`/leads/${opportunity.leadId}`} className="mt-3 inline-flex text-xl font-semibold tracking-tight text-primary hover:text-[#775a19]">
+      <Link href={`/pipeline/${opportunity.id}`} className="mt-3 inline-flex text-xl font-semibold tracking-tight text-primary hover:text-[#775a19]">
         {formatCurrency(opportunity.estimatedValue)}
       </Link>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -75,12 +80,19 @@ export function OpportunityCard({ opportunity }: { opportunity: PipelineOpportun
           <User className="h-3.5 w-3.5 text-[#775a19]" />
           {opportunity.assignedUser?.name ?? "Sin responsable"}
         </p>
+        <p className="flex items-center gap-2">
+          <CalendarDays className="h-3.5 w-3.5 text-[#775a19]" />
+          {opportunity.nextActivity ? `Proxima: ${opportunity.nextActivity.title}` : "Sin proxima actividad"}
+        </p>
+      </div>
+      <div className="mt-3">
+        <StageSelect opportunityId={opportunity.id} currentStageId={opportunity.stageId} stages={stages} disabled={locked} compact />
       </div>
       <div className="mt-3 flex gap-2">
-        <Link href={`/leads/${opportunity.leadId}`} className="rounded-lg border border-[#c3c8c1]/80 px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-[#fff6df]">
-          Ver ficha
+        <Link href={`/pipeline/${opportunity.id}`} className="rounded-lg border border-[#c3c8c1]/80 px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-[#fff6df]">
+          Ver oportunidad
         </Link>
-        <Link href="/cotizaciones" className="rounded-lg border border-[#c3c8c1]/80 px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-[#fff6df]">
+        <Link href={`/cotizaciones?opportunityId=${opportunity.id}`} className="rounded-lg border border-[#c3c8c1]/80 px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-[#fff6df]">
           Cotizar
         </Link>
       </div>

@@ -595,6 +595,7 @@ function ActivityCard({ activity }: { activity: AgendaActivity }) {
       </div>
       <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3 w-3" /> {format(parseISO(activity.activityDate), "dd MMM p", { locale: es })}</p>
       <p className="mt-1 inline-flex rounded-full bg-[#fff6df] px-2 py-1 text-[11px] font-semibold text-[#775a19]">{activity.type}</p>
+      {activity.description && <p className="mt-2 rounded-md bg-slate-50 p-2 text-xs leading-5 text-muted-foreground">{activity.description}</p>}
       {activity.status === "Pendiente" && (
         <div className="mt-3 flex flex-wrap gap-2">
           <form action={updateActivityStatus.bind(null, activity.id, "Finalizada")}>

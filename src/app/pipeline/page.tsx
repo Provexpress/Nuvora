@@ -15,13 +15,24 @@ export default async function PipelinePage() {
   const vocabulary = vocabularyForTenant(currentUser.activeClient?.slug);
   const stages = await prisma.pipelineStage.findMany({
     orderBy: { order: "asc" },
-    include: { opportunities: { where: salesOpportunityScope(currentUser), orderBy: { updatedAt: "desc" }, include: { lead: true, assignedUser: true } } }
+    include: {
+      opportunities: {
+        where: salesOpportunityScope(currentUser),
+        orderBy: { updatedAt: "desc" },
+        include: {
+          lead: true,
+          assignedUser: true,
+          activities: { where: { status: "Pendiente" }, orderBy: { activityDate: "asc" }, take: 1 }
+        }
+      }
+    }
   });
   const parsed = stages.map((stage) => ({
     ...stage,
     opportunities: stage.opportunities.map((opp) => ({
       id: opp.id,
       leadId: opp.leadId,
+      stageId: opp.stageId,
       title: opp.title,
       estimatedValue: Number(opp.estimatedValue),
       priority: opp.priority,
@@ -30,7 +41,8 @@ export default async function PipelinePage() {
       operationalStatus: opp.operationalStatus,
       closedAt: opp.closedAt?.toISOString() ?? null,
       lead: { fullName: opp.lead.fullName, eventType: opp.lead.eventType, estimatedDate: opp.lead.estimatedDate?.toISOString() ?? null, peopleCount: opp.lead.peopleCount },
-      assignedUser: opp.assignedUser ? { name: opp.assignedUser.name } : null
+      assignedUser: opp.assignedUser ? { name: opp.assignedUser.name } : null,
+      nextActivity: opp.activities[0] ? { title: opp.activities[0].title, activityDate: opp.activities[0].activityDate.toISOString() } : null
     }))
   }));
   const allOpportunities = parsed.flatMap((stage) => stage.opportunities);

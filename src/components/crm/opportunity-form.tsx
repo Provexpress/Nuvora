@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { BriefcaseBusiness, Loader2 } from "lucide-react";
 import { createOpportunityFromLead } from "@/actions/leads";
 import { Button } from "@/components/ui/button";
@@ -18,9 +19,10 @@ export function OpportunityForm({
   stages: { id: string; name: string }[];
   users: { id: string; name: string }[];
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -29,12 +31,14 @@ export function OpportunityForm({
         <DialogHeader><DialogTitle>Crear oportunidad para {lead.fullName}</DialogTitle></DialogHeader>
         <form
           action={(formData) => startTransition(async () => {
-            setError(null);
+            setMessage(null);
             try {
               await createOpportunityFromLead(formData);
-              setOpen(false);
+              setMessage({ type: "success", text: "Lead convertido en oportunidad." });
+              router.refresh();
+              window.setTimeout(() => setOpen(false), 350);
             } catch (actionError) {
-              setError(actionError instanceof Error ? actionError.message : "No fue posible crear la oportunidad.");
+              setMessage({ type: "error", text: actionError instanceof Error ? actionError.message : "No fue posible crear la oportunidad." });
             }
           })}
           className="grid gap-4 md:grid-cols-2"
@@ -49,7 +53,11 @@ export function OpportunityForm({
           <Field label="Cierre esperado"><Input name="expectedCloseDate" type="date" /></Field>
           <Field label="Responsable"><Select name="assignedUserId">{users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</Select></Field>
           <Field label="Notas" className="md:col-span-2"><Textarea name="notes" /></Field>
-          {error && <div className="md:col-span-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
+          {message && (
+            <div className={`md:col-span-2 rounded-lg border px-3 py-2 text-sm ${message.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700"}`}>
+              {message.text}
+            </div>
+          )}
           <div className="md:col-span-2 flex justify-end">
             <Button disabled={pending}>{pending && <Loader2 className="h-4 w-4 animate-spin" />} Crear</Button>
           </div>

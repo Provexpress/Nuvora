@@ -40,13 +40,13 @@ export function PipelineBoard({ stages }: { stages: Stage[] }) {
   return (
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>
       <div className="flex gap-5 overflow-x-auto pb-4 scrollbar-thin">
-        {localStages.map((stage, index) => <PipelineColumn key={stage.id} stage={stage} index={index} />)}
+        {localStages.map((stage, index) => <PipelineColumn key={stage.id} stage={stage} stages={localStages.map((item) => ({ id: item.id, name: item.name }))} index={index} />)}
       </div>
     </DndContext>
   );
 }
 
-function PipelineColumn({ stage, index }: { stage: Stage; index: number }) {
+function PipelineColumn({ stage, stages, index }: { stage: Stage; stages: Array<{ id: string; name: string }>; index: number }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   const total = stage.opportunities.reduce((sum, item) => sum + item.estimatedValue, 0);
   return (
@@ -69,7 +69,7 @@ function PipelineColumn({ stage, index }: { stage: Stage; index: number }) {
       </div>
       <SortableContext items={stage.opportunities.map((item) => item.id)} strategy={verticalListSortingStrategy}>
         <div className="space-y-3">
-          {stage.opportunities.map((opportunity) => <OpportunityCard key={opportunity.id} opportunity={opportunity} />)}
+          {stage.opportunities.map((opportunity) => <OpportunityCard key={opportunity.id} opportunity={opportunity} stages={stages} />)}
         </div>
       </SortableContext>
     </motion.section>

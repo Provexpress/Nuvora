@@ -1,4 +1,4 @@
-export const closedLeadStatuses = ["Convertido", "Descartado", "Evento finalizado", "Cerrado", "Perdido", "Lead perdido"] as const;
+export const closedLeadStatuses = ["Convertido", "En operacion", "Descartado", "Evento finalizado", "Cerrado", "Perdido", "Lead perdido"] as const;
 
 export const operationalStageNames = ["Evento confirmado", "Ganado / Operacion", "Ganado / Operación", "Confirmado"] as const;
 

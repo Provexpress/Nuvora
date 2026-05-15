@@ -27,7 +27,7 @@ export async function createUser(formData: FormData) {
   revalidatePath("/usuarios");
   revalidatePath("/clientes");
   revalidatePath("/asignaciones");
-  redirect(returnTo);
+  redirect(withFeedback(returnTo, "ok", "Usuario creado correctamente."));
 }
 
 export async function updateUserRole(userId: string, formData: FormData) {
@@ -41,7 +41,7 @@ export async function updateUserRole(userId: string, formData: FormData) {
 
   revalidatePath("/usuarios");
   revalidatePath("/asignaciones");
-  redirect("/usuarios");
+  redirect("/usuarios?ok=Rol actualizado correctamente.");
 }
 
 export async function resetUserPassword(userId: string, formData: FormData) {
@@ -54,5 +54,10 @@ export async function resetUserPassword(userId: string, formData: FormData) {
   });
 
   revalidatePath("/usuarios");
-  redirect("/usuarios");
+  redirect("/usuarios?ok=Clave restablecida correctamente.");
+}
+
+function withFeedback(path: string, type: "ok" | "error", message: string) {
+  const separator = path.includes("?") ? "&" : "?";
+  return `${path}${separator}${type}=${encodeURIComponent(message)}`;
 }

@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import Link from "next/link";
 import { BriefcaseBusiness, CalendarClock, ClipboardList, UserRoundPlus } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { ModuleHero } from "@/components/layout/module-hero";
@@ -64,15 +65,15 @@ export default async function AssignmentsPage() {
               <div className="grid gap-5 p-5 xl:grid-cols-3">
                 <AssignmentColumn title="Leads" icon={<UserRoundPlus className="h-4 w-4" />}>
                   {user.leads.map((lead) => (
-                    <div key={lead.id} className="rounded-md border p-3">
+                    <Link key={lead.id} href={`/leads/${lead.id}`} className="block rounded-md border p-3 transition hover:bg-white">
                       <p className="text-sm font-medium">{lead.fullName}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{lead.eventType} · {lead.source}</p>
-                    </div>
+                    </Link>
                   ))}
                 </AssignmentColumn>
                 <AssignmentColumn title="Oportunidades" icon={<BriefcaseBusiness className="h-4 w-4" />}>
                   {user.opportunities.map((opportunity) => (
-                    <div key={opportunity.id} className="rounded-md border p-3">
+                    <Link key={opportunity.id} href={`/pipeline/${opportunity.id}`} className="block rounded-md border p-3 transition hover:bg-white">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-sm font-medium">{opportunity.title}</p>
@@ -81,7 +82,7 @@ export default async function AssignmentsPage() {
                         <StatusBadge value={opportunity.stage.name} />
                       </div>
                       <p className="mt-2 text-xs font-semibold">{formatCurrency(Number(opportunity.estimatedValue))}</p>
-                    </div>
+                    </Link>
                   ))}
                 </AssignmentColumn>
                 <AssignmentColumn title="Tareas" icon={<ClipboardList className="h-4 w-4" />}>

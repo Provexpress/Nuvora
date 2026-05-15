@@ -67,7 +67,7 @@ export function quoteScope(user: AuthUser): Prisma.QuoteWhereInput {
 
 export function activityScope(user: AuthUser): Prisma.ActivityWhereInput {
   if (isAdmin(user)) return { opportunity: salesOpportunityScope(user) };
-  if (isCommercial(user)) return { opportunity: salesOpportunityScope(user), type: { not: "Operación" } };
+  if (isCommercial(user)) return { opportunity: salesOpportunityScope(user), type: { notIn: ["Operacion", "Operación", "OperaciÃ³n"] } };
   if (isOperational(user)) return { opportunity: salesOpportunityScope(user) };
   return { id: "__no_activities_for_role__" };
 }

@@ -86,4 +86,5 @@ export async function createOpportunityNote(opportunityId: string, formData: For
 
   revalidatePath(`/leads/${opportunity.leadId}`);
   revalidatePath(`/operacion/${opportunityId}`);
+  revalidatePath(`/pipeline/${opportunityId}`);
 }

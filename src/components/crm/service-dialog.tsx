@@ -53,7 +53,7 @@ export function EditServiceDialog({ service }: { service: ServiceRecord }) {
 export function ToggleServiceButton({ id, active }: { id: string; active: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   return (
     <div>
@@ -62,19 +62,20 @@ export function ToggleServiceButton({ id, active }: { id: string; active: boolea
         size="sm"
         disabled={pending}
         onClick={() => startTransition(async () => {
-          setError(null);
+          setMessage(null);
           try {
             await toggleService(id, !active);
+            setMessage({ type: "success", text: active ? "Servicio desactivado." : "Servicio activado." });
             router.refresh();
           } catch (actionError) {
-            setError(actionError instanceof Error ? actionError.message : "No fue posible cambiar el estado.");
+            setMessage({ type: "error", text: actionError instanceof Error ? actionError.message : "No fue posible cambiar el estado." });
           }
         })}
       >
         {pending && <Loader2 className="h-4 w-4 animate-spin" />}
         {active ? "Desactivar" : "Activar"}
       </Button>
-      {error && <p className="mt-2 text-xs text-rose-700">{error}</p>}
+      {message && <p className={`mt-2 text-xs ${message.type === "success" ? "text-emerald-700" : "text-rose-700"}`}>{message.text}</p>}
     </div>
   );
 }

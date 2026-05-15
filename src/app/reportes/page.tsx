@@ -1,4 +1,5 @@
 import { subDays } from "date-fns";
+import Link from "next/link";
 import { BarChart3, CalendarCheck, CircleDollarSign, Percent, TrendingUp } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { ModuleHero } from "@/components/layout/module-hero";
@@ -81,7 +82,7 @@ export default async function ReportsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {stages.map((stage) => (
-                <div key={stage.id} className="grid gap-3 md:grid-cols-[170px_1fr_44px] md:items-center">
+                <Link key={stage.id} href="/pipeline" className="grid gap-3 rounded-lg p-2 transition hover:bg-[#fbf9f8] md:grid-cols-[170px_1fr_44px] md:items-center">
                   <div className="flex items-center gap-2">
                     <span className="h-3 w-3 rounded-full" style={{ backgroundColor: stage.color }} />
                     <span className="text-sm font-medium">{stage.name}</span>
@@ -90,7 +91,7 @@ export default async function ReportsPage() {
                     <div className="h-3 rounded-full" style={{ width: `${(stage._count.opportunities / maxStageCount) * 100}%`, backgroundColor: stage.color }} />
                   </div>
                   <span className="text-right text-sm font-semibold">{stage._count.opportunities}</span>
-                </div>
+                </Link>
               ))}
             </CardContent>
           </Card>
@@ -115,7 +116,7 @@ export default async function ReportsPage() {
               <CardTitle>Origen de leads</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {sourceRows.map((row) => <DistributionRow key={row.label} row={row} max={Math.max(...sourceRows.map((item) => item.count), 1)} />)}
+              {sourceRows.map((row) => <DistributionRow key={row.label} row={row} max={Math.max(...sourceRows.map((item) => item.count), 1)} href={`/leads?source=${encodeURIComponent(row.label)}`} />)}
             </CardContent>
           </Card>
 
@@ -134,10 +135,10 @@ export default async function ReportsPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {quoteStatusRows.map((row) => (
-                <div key={row.label} className="flex items-center justify-between rounded-lg border bg-white p-4">
+                <Link key={row.label} href="/cotizaciones" className="flex items-center justify-between rounded-lg border bg-white p-4 transition hover:bg-[#fbf9f8]">
                   <StatusBadge value={row.label} />
                   <span className="text-xl font-semibold">{row.count}</span>
-                </div>
+                </Link>
               ))}
             </CardContent>
           </Card>
@@ -148,10 +149,10 @@ export default async function ReportsPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {reservationStatusRows.map((row) => (
-                <div key={row.label} className="flex items-center justify-between rounded-lg border bg-white p-4">
+                <Link key={row.label} href="/agenda" className="flex items-center justify-between rounded-lg border bg-white p-4 transition hover:bg-[#fbf9f8]">
                   <StatusBadge value={row.label} />
                   <span className="text-xl font-semibold">{row.count}</span>
-                </div>
+                </Link>
               ))}
             </CardContent>
           </Card>
@@ -162,7 +163,7 @@ export default async function ReportsPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {quotes.slice(0, 8).map((quote) => (
-                <div key={quote.id} className="grid gap-3 rounded-lg border bg-white p-4 md:grid-cols-[1fr_140px_140px_110px] md:items-center">
+                <Link key={quote.id} href={`/cotizaciones/${quote.id}/pdf`} target="_blank" className="grid gap-3 rounded-lg border bg-white p-4 transition hover:bg-[#fbf9f8] md:grid-cols-[1fr_140px_140px_110px] md:items-center">
                   <div>
                     <p className="font-medium">{quote.quoteNumber} · {quote.opportunity.lead.fullName}</p>
                     <p className="text-sm text-muted-foreground">{quote.opportunity.lead.eventType}</p>
@@ -176,7 +177,7 @@ export default async function ReportsPage() {
                     <p className="font-semibold">{formatCurrency(Number(quote.profit))}</p>
                   </div>
                   <StatusBadge value={quote.status} />
-                </div>
+                </Link>
               ))}
             </CardContent>
           </Card>
@@ -215,9 +216,9 @@ function HealthRow({ label, value, helper }: { label: string; value: string; hel
   );
 }
 
-function DistributionRow({ row, max }: { row: { label: string; count: number }; max: number }) {
-  return (
-    <div>
+function DistributionRow({ row, max, href }: { row: { label: string; count: number }; max: number; href?: string }) {
+  const content = (
+    <>
       <div className="mb-2 flex items-center justify-between text-sm">
         <span className="font-medium">{row.label}</span>
         <span className="text-muted-foreground">{row.count}</span>
@@ -225,8 +226,11 @@ function DistributionRow({ row, max }: { row: { label: string; count: number }; 
       <div className="h-3 rounded-full bg-muted">
         <div className="h-3 rounded-full bg-primary" style={{ width: `${(row.count / max) * 100}%` }} />
       </div>
-    </div>
+    </>
   );
+
+  if (href) return <Link href={href} className="block rounded-lg p-2 transition hover:bg-[#fbf9f8]">{content}</Link>;
+  return <div>{content}</div>;
 }
 
 function groupCount(values: string[]) {

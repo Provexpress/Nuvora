@@ -104,30 +104,46 @@ export async function generatePreparationPlan(opportunityId: string, formData?: 
     summary: "Alistamiento generado desde cotización aceptada"
   });
   revalidatePreparationViews();
-  redirect(safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : ""));
+  redirect(withFeedback(safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : ""), "ok", "Alistamiento generado correctamente."));
 }
 
 export async function updatePurchaseTaskStatus(taskId: string, status: string, formData?: FormData) {
   await assertRoles(["Administrador", "Operativo"]);
-  await prisma.purchaseTask.update({
-    where: { id: taskId },
-    data: {
-      status,
-      purchasedAt: status === "Comprado" || status === "Contratado" ? new Date() : null
-    }
-  });
-  revalidatePreparationViews();
-  redirect(safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : ""));
+  const returnTo = safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : "");
+  let target = withFeedback(returnTo, "ok", `Compra/contratacion marcada como ${status}.`);
+  try {
+    const task = await prisma.purchaseTask.update({
+      where: { id: taskId },
+      data: {
+        status,
+        purchasedAt: status === "Comprado" || status === "Contratado" ? new Date() : null
+      },
+      select: { opportunityId: true }
+    });
+    await refreshOperationalProgress(task.opportunityId);
+    revalidatePreparationViews();
+  } catch (error) {
+    target = withFeedback(returnTo, "error", error instanceof Error ? error.message : "No fue posible actualizar la compra.");
+  }
+  redirect(target);
 }
 
 export async function updateScheduleItemStatus(itemId: string, status: string, formData?: FormData) {
   await assertRoles(["Administrador", "Operativo"]);
-  await prisma.eventScheduleItem.update({
-    where: { id: itemId },
-    data: { status }
-  });
-  revalidatePreparationViews();
-  redirect(safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : ""));
+  const returnTo = safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : "");
+  let target = withFeedback(returnTo, "ok", `Bloque de cronograma marcado como ${status}.`);
+  try {
+    const item = await prisma.eventScheduleItem.update({
+      where: { id: itemId },
+      data: { status },
+      select: { opportunityId: true }
+    });
+    await refreshOperationalProgress(item.opportunityId);
+    revalidatePreparationViews();
+  } catch (error) {
+    target = withFeedback(returnTo, "error", error instanceof Error ? error.message : "No fue posible actualizar el cronograma.");
+  }
+  redirect(target);
 }
 
 export async function closePreparedEvent(opportunityId: string, formData?: FormData) {
@@ -141,7 +157,7 @@ export async function closePreparedEvent(opportunityId: string, formData?: FormD
       }
     }),
     prisma.activity.updateMany({
-      where: { opportunityId, type: "Operación", status: { not: "Finalizada" } },
+      where: { opportunityId, type: { in: ["Operacion", "Operación", "OperaciÃ³n"] }, status: { not: "Finalizada" } },
       data: { status: "Finalizada" }
     }),
     prisma.lead.updateMany({
@@ -158,7 +174,7 @@ export async function closePreparedEvent(opportunityId: string, formData?: FormD
     summary: "Evento finalizado y cerrado operativamente"
   });
   revalidatePreparationViews();
-  redirect(safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : ""));
+  redirect(withFeedback(safeReturnTo(formData ? String(formData.get("returnTo") ?? "") : ""), "ok", "Evento cerrado correctamente."));
 }
 
 function revalidatePreparationViews() {
@@ -206,4 +222,25 @@ function safeReturnTo(value?: string) {
   if (value?.startsWith("/operacion")) return value;
   if (value?.startsWith("/alistamiento")) return value;
   return "/alistamiento";
+}
+
+async function refreshOperationalProgress(opportunityId: string) {
+  const [purchases, schedule] = await Promise.all([
+    prisma.purchaseTask.findMany({ where: { opportunityId }, select: { status: true } }),
+    prisma.eventScheduleItem.findMany({ where: { opportunityId }, select: { status: true } })
+  ]);
+  const purchaseDone = ["Comprado", "Contratado", "No requerido"];
+  const scheduleDone = ["Ejecutado", "Finalizado"];
+  const purchasesReady = purchases.length > 0 && purchases.every((task) => purchaseDone.includes(task.status));
+  const scheduleReady = schedule.length > 0 && schedule.every((item) => scheduleDone.includes(item.status));
+
+  await prisma.opportunity.update({
+    where: { id: opportunityId },
+    data: { operationalStatus: purchasesReady && scheduleReady ? "Listo para ejecucion" : "Alistamiento en curso" }
+  });
+}
+
+function withFeedback(path: string, type: "ok" | "error", message: string) {
+  const separator = path.includes("?") ? "&" : "?";
+  return `${path}${separator}${type}=${encodeURIComponent(message)}`;
 }

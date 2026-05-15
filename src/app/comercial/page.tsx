@@ -2,6 +2,7 @@ import Link from "next/link";
 import { endOfDay, format, startOfDay, subDays } from "date-fns";
 import { es } from "date-fns/locale";
 import { AlertTriangle, ArrowRight, CalendarClock, FileText, PhoneCall, Send, TrendingUp, UserRoundPlus } from "lucide-react";
+import { updateActivityStatus } from "@/actions/agenda";
 import { AppShell } from "@/components/layout/app-shell";
 import { ModuleHero } from "@/components/layout/module-hero";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -9,6 +10,7 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/crm/status-badge";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { requireModuleAccess } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { activityScope, quoteScope, salesLeadScope, salesOpportunityScope } from "@/lib/scopes";
@@ -32,7 +34,7 @@ export default async function CommercialDeskPage() {
       include: { lead: true, stage: true, assignedUser: true }
     }),
     prisma.activity.findMany({
-      where: { AND: [activityScope(currentUser), { type: { not: "Operación" }, status: "Pendiente" }] },
+      where: { AND: [activityScope(currentUser), { type: { notIn: ["Operacion", "Operación", "OperaciÃ³n"] }, status: "Pendiente" }] },
       take: 8,
       orderBy: { activityDate: "asc" },
       include: { opportunity: { include: { lead: true } }, user: true }
@@ -44,10 +46,10 @@ export default async function CommercialDeskPage() {
       include: { opportunity: { include: { lead: true } } }
     }),
     prisma.activity.count({
-      where: { AND: [activityScope(currentUser), { type: { not: "Operación" }, status: "Pendiente", activityDate: { lt: now } }] }
+      where: { AND: [activityScope(currentUser), { type: { notIn: ["Operacion", "Operación", "OperaciÃ³n"] }, status: "Pendiente", activityDate: { lt: now } }] }
     }),
     prisma.activity.count({
-      where: { AND: [activityScope(currentUser), { type: { not: "Operación" }, status: "Pendiente", activityDate: { gte: todayStart, lte: todayEnd } }] }
+      where: { AND: [activityScope(currentUser), { type: { notIn: ["Operacion", "Operación", "OperaciÃ³n"] }, status: "Pendiente", activityDate: { gte: todayStart, lte: todayEnd } }] }
     }),
     prisma.quote.count({
       where: { AND: [quoteScope(currentUser), { status: "Enviada", updatedAt: { lt: staleQuoteDate } }] }
@@ -103,7 +105,18 @@ export default async function CommercialDeskPage() {
                         {format(activity.activityDate, "dd MMM p", { locale: es })}
                       </p>
                     </div>
-                    <StatusBadge value={activity.activityDate < now ? "Vencida" : activity.status} />
+                    <div className="flex flex-col items-end gap-2">
+                      <StatusBadge value={activity.activityDate < now ? "Vencida" : activity.status} />
+                      <div className="flex gap-2">
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={`/pipeline/${activity.opportunityId}`}>Abrir</Link>
+                        </Button>
+                        <form action={updateActivityStatus.bind(null, activity.id, "Finalizada")}>
+                          <input type="hidden" name="returnTo" value="/comercial" />
+                          <SubmitButton size="sm" pendingText="Cerrando...">Completar</SubmitButton>
+                        </form>
+                      </div>
+                    </div>
                   </div>
                 ))
               )}
@@ -127,7 +140,7 @@ export default async function CommercialDeskPage() {
             <CardHeader><CardTitle>Oportunidades activas</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               {opportunities.map((opportunity) => (
-                <div key={opportunity.id} className="rounded-lg border p-4">
+                <Link key={opportunity.id} href={`/pipeline/${opportunity.id}`} className="block rounded-lg border p-4 transition hover:bg-[#fbf9f8]">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-medium">{opportunity.title}</p>
@@ -136,7 +149,7 @@ export default async function CommercialDeskPage() {
                     <StatusBadge value={opportunity.stage.name} />
                   </div>
                   <p className="mt-3 text-sm font-semibold">{formatCurrency(Number(opportunity.estimatedValue))}</p>
-                </div>
+                </Link>
               ))}
             </CardContent>
           </Card>
@@ -145,7 +158,7 @@ export default async function CommercialDeskPage() {
             <CardHeader><CardTitle>Cotizaciones por cerrar</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               {quotes.map((quote) => (
-                <div key={quote.id} className="rounded-lg border p-4">
+                <Link key={quote.id} href={`/cotizaciones/${quote.id}/pdf`} target="_blank" className="block rounded-lg border p-4 transition hover:bg-[#fbf9f8]">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-medium">{quote.quoteNumber}</p>
@@ -154,7 +167,7 @@ export default async function CommercialDeskPage() {
                     <StatusBadge value={quote.status} />
                   </div>
                   <p className="mt-3 text-sm font-semibold">{formatCurrency(Number(quote.total))}</p>
-                </div>
+                </Link>
               ))}
             </CardContent>
           </Card>

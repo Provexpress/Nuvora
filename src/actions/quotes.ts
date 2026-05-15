@@ -2,6 +2,7 @@
 
 import { subDays } from "date-fns";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { assertRoles } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -127,11 +128,11 @@ export async function sendQuote(quoteId: string) {
   if (!quote) throw new Error("Cotización no encontrada.");
   if (quote.status === "Enviada") {
     revalidateQuoteViews();
-    return;
+    redirect("/cotizaciones?ok=Cotizacion ya estaba enviada.");
   }
   if (quote.status !== "Borrador") throw new Error("Solo una cotización en borrador puede enviarse.");
 
-  const sentStage = await findOrCreateStage("Cotización enviada", ["Cotizaci\u00c3\u00b3n enviada"], 4, "#db2777");
+  const sentStage = await findOrCreateStage("Cotizacion enviada", ["Cotización enviada", "Cotizaci\u00c3\u00b3n enviada"], 5, "#db2777");
 
   await prisma.$transaction([
     prisma.quote.update({ where: { id: quoteId }, data: { status: "Enviada" } }),
@@ -157,6 +158,7 @@ export async function sendQuote(quoteId: string) {
     summary: `Cotización ${quote.quoteNumber} enviada`
   });
   revalidateQuoteViews();
+  redirect("/cotizaciones?ok=Cotizacion enviada correctamente.");
 }
 
 export async function rejectQuote(quoteId: string) {
@@ -165,7 +167,7 @@ export async function rejectQuote(quoteId: string) {
   if (!quote) throw new Error("Cotización no encontrada.");
   if (quote.status === "Rechazada") {
     revalidateQuoteViews();
-    return;
+    redirect("/cotizaciones?ok=Cotizacion ya estaba rechazada.");
   }
   if (quote.status === "Aceptada") throw new Error("Una cotización aceptada no puede rechazarse desde este flujo.");
 
@@ -184,6 +186,7 @@ export async function rejectQuote(quoteId: string) {
     summary: `Cotización rechazada`
   });
   revalidateQuoteViews();
+  redirect("/cotizaciones?ok=Cotizacion rechazada correctamente.");
 }
 
 export async function expireQuote(quoteId: string) {
@@ -192,7 +195,7 @@ export async function expireQuote(quoteId: string) {
   if (!quote) throw new Error("Cotización no encontrada.");
   if (quote.status === "Vencida") {
     revalidateQuoteViews();
-    return;
+    redirect("/cotizaciones?ok=Cotizacion ya estaba vencida.");
   }
   if (quote.status !== "Enviada") throw new Error("Solo una cotización enviada puede marcarse como vencida.");
 
@@ -205,6 +208,7 @@ export async function expireQuote(quoteId: string) {
     summary: `Cotización vencida`
   });
   revalidateQuoteViews();
+  redirect("/cotizaciones?ok=Cotizacion marcada como vencida.");
 }
 
 export async function markQuoteAsWon(quoteId: string) {
@@ -231,16 +235,16 @@ export async function markQuoteAsWon(quoteId: string) {
   if (quote.status === "Aceptada") {
     await removeDuplicateOperationalArtifacts(quote.opportunityId);
     revalidateQuoteViews();
-    return;
+    redirect("/cotizaciones?ok=Cotizacion ya estaba aceptada.");
   }
   if (quote.status !== "Borrador" && quote.status !== "Enviada") {
     throw new Error("Esta cotización ya tiene un estado final.");
   }
 
-  const wonStage = await findOrCreateStage("Ganado / Operación", ["Ganado / Operaci\u00c3\u00b3n"], 6, "#059669");
+  const wonStage = await findOrCreateStage("Evento confirmado", ["Ganado / Operacion", "Ganado / Operación", "Ganado / Operaci\u00c3\u00b3n"], 8, "#16a34a");
   const operator = await prisma.user.findFirst({ where: { role: { name: "Operativo" }, clientId: quote.opportunity.lead.clientId } });
   const operationCode = quote.opportunity.operationCode ?? (await nextOperationCode());
-  const hasOperationalTasks = quote.opportunity.activities.some((activity) => activity.type === "Operación");
+  const hasOperationalTasks = quote.opportunity.activities.some((activity) => activity.type === "Operacion");
   const reservation = quote.opportunity.reservations[0];
   const fallbackSpace = reservation
     ? null
@@ -267,14 +271,14 @@ export async function markQuoteAsWon(quoteId: string) {
         stageId: wonStage.id,
         estimatedValue: quote.total,
         operationCode,
-        operationalStatus: "Alistamiento en curso",
+        operationalStatus: "Pendiente de planeacion",
         wonAt: quote.opportunity.wonAt ?? new Date(),
         assignedUserId: operator?.id ?? quote.opportunity.assignedUserId
       }
     }),
     prisma.lead.update({
       where: { id: quote.opportunity.leadId },
-      data: { status: "En operación" }
+      data: { status: "En operacion" }
     }),
     prisma.reservation.updateMany({
       where: { opportunityId: quote.opportunityId, status: "Pendiente" },
@@ -310,7 +314,7 @@ export async function markQuoteAsWon(quoteId: string) {
               title,
               description: `Tarea operativa generada al aceptar la cotización ${quote.quoteNumber}.`,
               activityDate: new Date(Date.now() + (index + 1) * 24 * 60 * 60 * 1000),
-              type: "Operación",
+              type: "Operacion",
               status: "Pendiente"
             }))
           })
@@ -380,6 +384,7 @@ export async function markQuoteAsWon(quoteId: string) {
     summary: `Oportunidad enviada a operación con código ${operationCode}`
   });
   revalidateQuoteViews();
+  redirect(`/operacion/${quote.opportunityId}?ok=Cotizacion aceptada y evento confirmado creado.`);
 }
 
 async function removeDuplicateOperationalArtifacts(opportunityId: string) {
@@ -443,7 +448,7 @@ async function deleteDuplicates<T extends { id: string }>(
 }
 
 async function moveOpportunityToSentStage(opportunityId: string) {
-  const sentStage = await findOrCreateStage("Cotización enviada", ["Cotizaci\u00c3\u00b3n enviada"], 4, "#db2777");
+  const sentStage = await findOrCreateStage("Cotizacion enviada", ["Cotización enviada", "Cotizaci\u00c3\u00b3n enviada"], 5, "#db2777");
   await prisma.opportunity.update({ where: { id: opportunityId }, data: { stageId: sentStage.id } });
 }
 
