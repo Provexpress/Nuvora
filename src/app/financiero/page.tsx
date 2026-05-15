@@ -13,16 +13,22 @@ import { formatCurrency } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export default async function FinancialPage() {
+export default async function FinancialPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const params = await searchParams;
+  const status = params.status && params.status !== "Todos" ? params.status : undefined;
+  const from = safeDate(params.from);
+  const to = safeDate(params.to, true);
   const currentUser = await requireModuleAccess("financiero");
+  const dateFilter = from || to ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {};
+  const quoteFilters = [quoteScope(currentUser), dateFilter, status ? { status } : {}];
   const [quotes, wonQuotes, wonOpportunities] = await Promise.all([
     prisma.quote.findMany({
-      where: quoteScope(currentUser),
+      where: { AND: quoteFilters },
       orderBy: { createdAt: "desc" },
       include: { opportunity: { include: { lead: true } } }
     }),
     prisma.quote.findMany({
-      where: { AND: [quoteScope(currentUser), { status: "Aceptada" }] },
+      where: { AND: [quoteScope(currentUser), dateFilter, { status: "Aceptada" }] },
       include: { opportunity: { include: { lead: true } } }
     }),
     prisma.opportunity.findMany({
@@ -45,8 +51,8 @@ export default async function FinancialPage() {
       <PageTransition>
         <ModuleHero
           eyebrow="Control financiero comercial"
-          title="Venta, costo, utilidad y margen conectados al flujo de cotización y operación."
-          description="Este tablero permite explicar la rentabilidad de cada propuesta y distinguir valor cotizado, valor ganado y eventos enviados a operación."
+          title="Rentabilidad clara por cotizacion, evento confirmado y cierre operativo."
+          description="Consulta valor cotizado, venta aceptada, utilidad estimada y margen con filtros por periodo y estado comercial."
           metrics={[
             { label: "Venta ganada", value: formatCurrency(wonRevenue), helper: "Cotizaciones aceptadas" },
             { label: "Utilidad ganada", value: formatCurrency(wonProfit), helper: `${wonMargin.toFixed(1)}% margen` },
@@ -54,6 +60,24 @@ export default async function FinancialPage() {
             { label: "Eventos operativos", value: String(wonOpportunities.length), helper: "Con código generado" }
           ]}
         />
+
+        <form className="mb-6 grid gap-3 rounded-xl border border-[#c3c8c1]/80 bg-white/80 p-4 shadow-estate md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+          <div>
+            <label className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Desde</label>
+            <input name="from" type="date" defaultValue={params.from ?? ""} className="mt-1.5 h-10 w-full rounded-lg border border-[#c3c8c1] bg-white px-3 text-sm outline-none focus:border-[#775a19]" />
+          </div>
+          <div>
+            <label className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Hasta</label>
+            <input name="to" type="date" defaultValue={params.to ?? ""} className="mt-1.5 h-10 w-full rounded-lg border border-[#c3c8c1] bg-white px-3 text-sm outline-none focus:border-[#775a19]" />
+          </div>
+          <div>
+            <label className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Estado cotizacion</label>
+            <select name="status" defaultValue={status ?? "Todos"} className="mt-1.5 h-10 w-full rounded-lg border border-[#c3c8c1] bg-white px-3 text-sm outline-none focus:border-[#775a19]">
+              {["Todos", "Borrador", "Enviada", "Aceptada", "Rechazada", "Vencida"].map((option) => <option key={option}>{option}</option>)}
+            </select>
+          </div>
+          <button className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition hover:bg-primary/90">Filtrar</button>
+        </form>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <StatCard title="Venta cotizada" value={formatCurrency(totalQuoted)} helper="Total de cotizaciones" icon="wallet" index={0} />
@@ -113,4 +137,10 @@ export default async function FinancialPage() {
       </PageTransition>
     </AppShell>
   );
+}
+
+function safeDate(value?: string, endOfDay = false) {
+  if (!value) return undefined;
+  const date = new Date(`${value}T${endOfDay ? "23:59:59" : "00:00:00"}`);
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }

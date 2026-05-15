@@ -7,7 +7,8 @@ import { activeClientFilter, activityScope, isAdmin, reservationScope, salesOppo
 
 export const dynamic = "force-dynamic";
 
-export default async function AgendaPage() {
+export default async function AgendaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const params = await searchParams;
   const currentUser = await requireModuleAccess("agenda");
   const isEventTenant = currentUser.activeClient?.slug === "hacienda-la-julieta";
   const [activities, reservations, opportunities, users, spaces] = await Promise.all([
@@ -75,6 +76,7 @@ export default async function AgendaPage() {
           }))}
           users={users.map((user) => ({ id: user.id, name: user.name }))}
           spaces={(isEventTenant ? spaces : []).map((space) => ({ id: space.id, name: space.name, capacity: space.capacity }))}
+          initialStatus={params.status}
         />
       </PageTransition>
     </AppShell>

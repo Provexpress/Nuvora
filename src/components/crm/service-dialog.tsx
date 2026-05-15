@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Plus } from "lucide-react";
-import { createService, toggleService, updateService } from "@/actions/services";
+import { createService, renameServiceCategory, toggleService, updateService } from "@/actions/services";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -77,6 +77,51 @@ export function ToggleServiceButton({ id, active }: { id: string; active: boolea
       </Button>
       {message && <p className={`mt-2 text-xs ${message.type === "success" ? "text-emerald-700" : "text-rose-700"}`}>{message.text}</p>}
     </div>
+  );
+}
+
+export function CategoryManagerDialog({ categories }: { categories: string[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button variant="outline">Categorias</Button></DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Editar categoria</DialogTitle></DialogHeader>
+        <form
+          action={(formData) => startTransition(async () => {
+            setMessage(null);
+            try {
+              await renameServiceCategory(formData);
+              setMessage({ type: "success", text: "Categoria actualizada." });
+              router.refresh();
+              window.setTimeout(() => setOpen(false), 300);
+            } catch (actionError) {
+              setMessage({ type: "error", text: actionError instanceof Error ? actionError.message : "No fue posible actualizar la categoria." });
+            }
+          })}
+          className="grid gap-4"
+        >
+          <Field label="Categoria actual">
+            <select name="from" required className="h-10 w-full rounded-lg border border-[#c3c8c1] bg-white/90 px-3 text-sm">
+              {categories.map((category) => <option key={category}>{category}</option>)}
+            </select>
+          </Field>
+          <Field label="Nuevo nombre"><Input name="to" required placeholder="Ej. Alimentacion premium" /></Field>
+          {message && (
+            <div className={`rounded-lg border px-3 py-2 text-sm ${message.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700"}`}>
+              {message.text}
+            </div>
+          )}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending || categories.length === 0}>{pending && <Loader2 className="h-4 w-4 animate-spin" />} Guardar categoria</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

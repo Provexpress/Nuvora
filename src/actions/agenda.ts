@@ -51,15 +51,55 @@ export async function createReservation(formData: FormData) {
   try {
     const data = reservationSchema.parse(Object.fromEntries(formData));
     await assertAgendaOpportunityAccess(user, data.opportunityId);
-    await prisma.reservation.create({
-      data: {
-        ...data,
-        notes: data.notes || null,
-        reservationDate: new Date(data.reservationDate)
-      }
+    const overlap = await prisma.reservation.findFirst({
+      where: {
+        spaceId: data.spaceId,
+        reservationDate: new Date(data.reservationDate),
+        status: { in: ["Pendiente", "Confirmada"] },
+        OR: [
+          { startTime: { lt: data.endTime }, endTime: { gt: data.startTime } }
+        ]
+      },
+      select: { id: true }
     });
+    if (overlap) throw new Error("Ya existe una reserva activa en esa zona y horario.");
+    if (data.status === "Confirmada") {
+      const opportunity = await prisma.opportunity.findUnique({ where: { id: data.opportunityId }, include: { lead: true } });
+      if (!opportunity) throw new Error("Oportunidad no encontrada.");
+      const confirmedStage = await findOrCreateStage("Evento confirmado", 8, "#16a34a");
+      const operationCode = opportunity.operationCode ?? (await nextOperationCode());
+      await prisma.$transaction([
+        prisma.reservation.create({
+          data: {
+            ...data,
+            notes: data.notes || null,
+            reservationDate: new Date(data.reservationDate)
+          }
+        }),
+        prisma.opportunity.update({
+          where: { id: data.opportunityId },
+          data: {
+            stageId: confirmedStage.id,
+            operationCode,
+            wonAt: opportunity.wonAt ?? new Date(),
+            operationalStatus: opportunity.operationalStatus ?? "Pendiente de planeacion"
+          }
+        }),
+        prisma.lead.update({ where: { id: opportunity.leadId }, data: { status: "En operacion" } })
+      ]);
+    } else {
+      await prisma.reservation.create({
+        data: {
+          ...data,
+          notes: data.notes || null,
+          reservationDate: new Date(data.reservationDate)
+        }
+      });
+    }
     revalidatePath("/agenda");
     revalidatePath("/dashboard");
+    revalidatePath("/pipeline");
+    revalidatePath("/financiero");
   } catch (error) {
     target = `/agenda?error=${encodeURIComponent(error instanceof Error ? error.message : "No fue posible crear la reserva.")}`;
   }
@@ -71,14 +111,59 @@ export async function updateReservationStatus(id: string, status: string, formDa
   const returnTo = safeReturnTo(String(formData?.get("returnTo") ?? ""), "/agenda");
   let target = withFeedback(returnTo, "ok", `Reserva marcada como ${status}.`);
   try {
-    await prisma.reservation.update({ where: { id }, data: { status } });
+    const reservation = await prisma.reservation.findUnique({
+      where: { id },
+      include: { opportunity: { include: { lead: true } } }
+    });
+    if (!reservation) throw new Error("Reserva no encontrada.");
+
+    if (status === "Confirmada") {
+      const confirmedStage = await findOrCreateStage("Evento confirmado", 8, "#16a34a");
+      const operationCode = reservation.opportunity.operationCode ?? (await nextOperationCode());
+      await prisma.$transaction([
+        prisma.reservation.update({ where: { id }, data: { status } }),
+        prisma.opportunity.update({
+          where: { id: reservation.opportunityId },
+          data: {
+            stageId: confirmedStage.id,
+            operationCode,
+            wonAt: reservation.opportunity.wonAt ?? new Date(),
+            operationalStatus: reservation.opportunity.operationalStatus ?? "Pendiente de planeacion"
+          }
+        }),
+        prisma.lead.update({ where: { id: reservation.opportunity.leadId }, data: { status: "En operacion" } })
+      ]);
+    } else {
+      await prisma.reservation.update({ where: { id }, data: { status } });
+    }
     revalidatePath("/agenda");
     revalidatePath("/operacion");
     revalidatePath("/alistamiento");
+    revalidatePath("/pipeline");
+    revalidatePath("/financiero");
   } catch (error) {
     target = withFeedback(returnTo, "error", error instanceof Error ? error.message : "No fue posible actualizar la reserva.");
   }
   redirect(target);
+}
+
+async function findOrCreateStage(name: string, order: number, color: string) {
+  const current = await prisma.pipelineStage.findUnique({ where: { name } });
+  if (current) return current;
+  return prisma.pipelineStage.create({ data: { name, order, color } });
+}
+
+async function nextOperationCode() {
+  const year = new Date().getFullYear();
+  const prefix = `OP-${year}-`;
+  const last = await prisma.opportunity.findFirst({
+    where: { operationCode: { startsWith: prefix } },
+    orderBy: { operationCode: "desc" },
+    select: { operationCode: true }
+  });
+  const lastNumber = last?.operationCode?.match(/^OP-\d{4}-(\d+)$/)?.[1];
+  const nextNumber = lastNumber ? Number(lastNumber) + 1 : 1;
+  return `${prefix}${String(nextNumber).padStart(4, "0")}`;
 }
 
 export async function updateActivityStatus(id: string, status: string, formData?: FormData) {

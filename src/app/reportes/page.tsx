@@ -75,6 +75,12 @@ export default async function ReportsPage() {
           <KpiCard icon={<CalendarCheck className="h-5 w-5" />} label={vocabulary.reportReservationKpi} value={String(confirmedReservations)} helper={`${reservations.length} ${vocabulary.reservationPlural} totales`} />
         </div>
 
+        <div className="mb-6 flex flex-wrap gap-2">
+          <ExportButton href="/api/export?type=leads" label="Exportar leads" />
+          <ExportButton href="/api/export?type=oportunidades" label="Exportar oportunidades" />
+          <ExportButton href="/api/export?type=cotizaciones" label="Exportar cotizaciones" />
+        </div>
+
         <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
           <Card>
             <CardHeader>
@@ -135,7 +141,7 @@ export default async function ReportsPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {quoteStatusRows.map((row) => (
-                <Link key={row.label} href="/cotizaciones" className="flex items-center justify-between rounded-lg border bg-white p-4 transition hover:bg-[#fbf9f8]">
+                <Link key={row.label} href={`/cotizaciones?status=${encodeURIComponent(row.label)}`} className="flex items-center justify-between rounded-lg border bg-white p-4 transition hover:bg-[#fbf9f8]">
                   <StatusBadge value={row.label} />
                   <span className="text-xl font-semibold">{row.count}</span>
                 </Link>
@@ -149,7 +155,7 @@ export default async function ReportsPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {reservationStatusRows.map((row) => (
-                <Link key={row.label} href="/agenda" className="flex items-center justify-between rounded-lg border bg-white p-4 transition hover:bg-[#fbf9f8]">
+                <Link key={row.label} href={`/agenda?status=${encodeURIComponent(row.label)}`} className="flex items-center justify-between rounded-lg border bg-white p-4 transition hover:bg-[#fbf9f8]">
                   <StatusBadge value={row.label} />
                   <span className="text-xl font-semibold">{row.count}</span>
                 </Link>
@@ -184,6 +190,14 @@ export default async function ReportsPage() {
         </div>
       </PageTransition>
     </AppShell>
+  );
+}
+
+function ExportButton({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className="rounded-lg border border-[#c3c8c1]/80 bg-white px-3 py-2 text-sm font-semibold text-primary transition hover:bg-[#fff6df]">
+      {label}
+    </Link>
   );
 }
 

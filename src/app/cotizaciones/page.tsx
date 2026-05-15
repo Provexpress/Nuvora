@@ -19,11 +19,12 @@ export const dynamic = "force-dynamic";
 
 export default async function QuotesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
+  const status = params.status;
   const currentUser = await requireModuleAccess("cotizaciones");
   const vocabulary = vocabularyForTenant(currentUser.activeClient?.slug);
   const [quotes, opportunities, services] = await Promise.all([
     prisma.quote.findMany({
-      where: quoteScope(currentUser),
+      where: { AND: [quoteScope(currentUser), status ? { status } : {}] },
       orderBy: { createdAt: "desc" },
       include: {
         opportunity: { include: { lead: true, stage: true } },
@@ -83,6 +84,14 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
           />
         </div>
 
+        <div className="mb-5 flex flex-wrap gap-2">
+          {["Todas", "Borrador", "Enviada", "Aceptada", "Rechazada", "Vencida"].map((option) => (
+            <Button key={option} asChild variant={(option === "Todas" && !status) || status === option ? "default" : "outline"} size="sm">
+              <Link href={option === "Todas" ? "/cotizaciones" : `/cotizaciones?status=${encodeURIComponent(option)}`}>{option}</Link>
+            </Button>
+          ))}
+        </div>
+
         <div className="grid gap-4 xl:grid-cols-2">
           {quotes.map((quote) => (
             <Card key={quote.id} className="p-5">
@@ -112,6 +121,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
                 <span>{quote.items.length} items cotizados</span>
                 <div className="flex flex-wrap gap-2">
+                  {quote.sentAt && <span className="self-center text-xs text-muted-foreground">Enviada: {quote.sentAt.toLocaleDateString("es-CO")}</span>}
                   <Button asChild variant="outline" size="sm">
                     <Link href={`/cotizaciones/${quote.id}/pdf`} target="_blank"><FileDown className="h-4 w-4" /> PDF</Link>
                   </Button>

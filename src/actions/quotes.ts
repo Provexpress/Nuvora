@@ -80,6 +80,7 @@ export async function createQuote(payload: unknown) {
           profit,
           marginPercent,
           validUntil: new Date(data.validUntil),
+          sentAt: status === "Enviada" ? new Date() : null,
           notes: data.notes || null,
           items: {
             create: items.map((item) => ({
@@ -135,7 +136,7 @@ export async function sendQuote(quoteId: string) {
   const sentStage = await findOrCreateStage("Cotizacion enviada", ["Cotización enviada", "Cotizaci\u00c3\u00b3n enviada"], 5, "#db2777");
 
   await prisma.$transaction([
-    prisma.quote.update({ where: { id: quoteId }, data: { status: "Enviada" } }),
+    prisma.quote.update({ where: { id: quoteId }, data: { status: "Enviada", sentAt: new Date() } }),
     ...(sentStage ? [prisma.opportunity.update({ where: { id: quote.opportunityId }, data: { stageId: sentStage.id } })] : []),
     prisma.activity.create({
       data: {

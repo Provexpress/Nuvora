@@ -33,3 +33,19 @@ export async function toggleService(id: string, active: boolean) {
   await prisma.serviceItem.update({ where: { id }, data: { active } });
   revalidatePath("/catalogo");
 }
+
+export async function renameServiceCategory(formData: FormData) {
+  const user = await assertRoles(["Administrador"]);
+  const from = String(formData.get("from") ?? "").trim();
+  const to = String(formData.get("to") ?? "").trim();
+  const clientId = selectedClientId(user);
+
+  if (!clientId) throw new Error("Selecciona un cliente antes de editar categorias.");
+  if (!from || !to) throw new Error("Indica la categoria actual y el nuevo nombre.");
+
+  await prisma.serviceItem.updateMany({
+    where: { clientId, category: from },
+    data: { category: to }
+  });
+  revalidatePath("/catalogo");
+}

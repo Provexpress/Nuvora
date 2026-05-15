@@ -172,6 +172,7 @@ model Quote {
   profit        Decimal     @default(0)
   marginPercent Decimal     @default(0)
   validUntil    DateTime
+  sentAt        DateTime?
   notes         String?
   items         QuoteItem[]
   createdAt     DateTime    @default(now())
@@ -179,6 +180,7 @@ model Quote {
 
   @@index([opportunityId])
   @@index([status])
+  @@index([sentAt])
   @@index([createdAt])
 }
 

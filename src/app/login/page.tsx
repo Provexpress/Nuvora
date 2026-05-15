@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   const hasError = params.error === "credenciales";
+  const expired = params.expired === "1";
 
   return (
     <main className="grid min-h-screen place-items-center px-4 py-8">
@@ -66,6 +67,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               {hasError && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
                   Correo o clave incorrectos.
+                </div>
+              )}
+              {expired && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  Tu sesion expiro o no esta activa. Ingresa nuevamente para continuar.
                 </div>
               )}
               <SubmitButton className="w-full" pendingText="Ingresando...">

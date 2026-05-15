@@ -71,6 +71,7 @@ export default async function QuotePdfPage({ params }: { params: Promise<{ id: s
               <p className="flex justify-between"><span>Documento</span><strong>Cliente</strong></p>
               <p className="flex justify-between"><span>Estado</span><strong>{quote.status}</strong></p>
               <p className="flex justify-between"><span>Creada</span><strong>{format(quote.createdAt, "dd MMM yyyy", { locale: es })}</strong></p>
+              {quote.sentAt && <p className="flex justify-between"><span>Enviada</span><strong>{format(quote.sentAt, "dd MMM yyyy", { locale: es })}</strong></p>}
               <p className="flex justify-between"><span>Valida hasta</span><strong>{format(quote.validUntil, "dd MMM yyyy", { locale: es })}</strong></p>
             </div>
           </div>
@@ -121,6 +122,7 @@ export default async function QuotePdfPage({ params }: { params: Promise<{ id: s
         </section>
 
         <footer className="mt-10 border-t pt-6 text-xs leading-5 text-muted-foreground">
+          <p className="mb-2 font-semibold text-slate-700">Contacto comercial: {quote.opportunity.assignedUser?.name ?? "Equipo comercial"} · {lead.client?.name ?? clientName}</p>
           {copy.footer}
         </footer>
       </section>

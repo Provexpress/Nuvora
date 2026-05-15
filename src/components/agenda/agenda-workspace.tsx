@@ -105,6 +105,7 @@ type AgendaWorkspaceProps = {
   opportunities: OpportunityOption[];
   users: UserOption[];
   spaces: SpaceOption[];
+  initialStatus?: string;
 };
 
 type AgendaListRow =
@@ -113,13 +114,15 @@ type AgendaListRow =
 
 const statusOptions = ["Todos", "Pendiente", "Confirmada", "Cancelada", "Finalizada"];
 
-export function AgendaWorkspace({ mode = "event", activities, reservations, opportunities, users, spaces }: AgendaWorkspaceProps) {
+export function AgendaWorkspace({ mode = "event", activities, reservations, opportunities, users, spaces, initialStatus }: AgendaWorkspaceProps) {
   const isEventMode = mode === "event";
   const firstUpcoming = reservations.find((reservation) => parseISO(reservation.reservationDate) >= new Date());
   const [anchorDate, setAnchorDate] = useState(() => firstUpcoming ? parseISO(firstUpcoming.reservationDate) : new Date());
   const [view, setView] = useState<ViewMode>(() => isEventMode ? "week" : "list");
   const [spaceFilter, setSpaceFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("Todos");
+  const [statusFilter, setStatusFilter] = useState(initialStatus && statusOptions.includes(initialStatus) ? initialStatus : "Todos");
+  const [userFilter, setUserFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
 
   const weekStart = startOfWeek(anchorDate, { weekStartsOn: 1 });
   const weekEnd = endOfWeek(anchorDate, { weekStartsOn: 1 });
@@ -135,8 +138,14 @@ export function AgendaWorkspace({ mode = "event", activities, reservations, oppo
   }, [reservations, spaceFilter, statusFilter]);
 
   const filteredActivities = useMemo(() => {
-    return activities.filter((activity) => statusFilter === "Todos" || activity.status === statusFilter);
-  }, [activities, statusFilter]);
+    return activities.filter((activity) => {
+      const matchesStatus = statusFilter === "Todos" || activity.status === statusFilter;
+      const matchesUser = userFilter === "all" || activity.user.id === userFilter;
+      const matchesType = typeFilter === "all" || activity.type === typeFilter;
+      return matchesStatus && matchesUser && matchesType;
+    });
+  }, [activities, statusFilter, typeFilter, userFilter]);
+  const activityTypes = useMemo(() => Array.from(new Set(activities.map((activity) => activity.type))).sort(), [activities]);
 
   const weekReservations = filteredReservations.filter((reservation) =>
     isWithinInterval(parseISO(reservation.reservationDate), { start: weekStart, end: weekEnd })
@@ -247,6 +256,14 @@ export function AgendaWorkspace({ mode = "event", activities, reservations, oppo
             )}
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 rounded-lg border border-[#c3c8c1]/80 bg-white/90 px-3 text-sm outline-none">
               {statusOptions.map((status) => <option key={status}>{status}</option>)}
+            </select>
+            <select value={userFilter} onChange={(event) => setUserFilter(event.target.value)} className="h-10 rounded-lg border border-[#c3c8c1]/80 bg-white/90 px-3 text-sm outline-none">
+              <option value="all">Todos los responsables</option>
+              {users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}
+            </select>
+            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="h-10 rounded-lg border border-[#c3c8c1]/80 bg-white/90 px-3 text-sm outline-none">
+              <option value="all">Todos los tipos</option>
+              {activityTypes.map((type) => <option key={type}>{type}</option>)}
             </select>
             <AgendaDialogs mode={mode} opportunities={opportunities} users={users} spaces={spaces} anchorDate={anchorDate} />
           </div>

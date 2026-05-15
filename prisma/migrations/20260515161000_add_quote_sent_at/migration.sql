@@ -1,0 +1,3 @@
+ALTER TABLE "Quote" ADD COLUMN IF NOT EXISTS "sentAt" TIMESTAMP(3);
+
+CREATE INDEX IF NOT EXISTS "Quote_sentAt_idx" ON "Quote"("sentAt");

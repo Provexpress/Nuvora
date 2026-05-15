@@ -133,6 +133,8 @@ export default async function CommercialDeskPage() {
               <QuickLink href="/cotizaciones" icon={<FileText className="h-4 w-4" />} title="Cotizar y presentar PDF" />
               <QuickLink href="/cotizaciones" icon={<Send className="h-4 w-4" />} title="Enviar o cerrar propuestas" />
               <QuickLink href="/agenda" icon={<PhoneCall className="h-4 w-4" />} title="Agendar seguimiento o reserva" />
+              <QuickLink href="/api/export?type=leads" icon={<FileText className="h-4 w-4" />} title="Exportar leads CSV" />
+              <QuickLink href="/api/export?type=cotizaciones" icon={<FileText className="h-4 w-4" />} title="Exportar cotizaciones CSV" />
             </CardContent>
           </Card>
 
